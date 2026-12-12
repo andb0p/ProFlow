@@ -56,17 +56,19 @@ ProFlow applies these rules so that every chart reads the same way:
 2. Boxes in the same row are top-aligned. A left/right pair shares one narrow seam on the centre line.
 3. A left or right box alone in its row lines up under the last box in that column, so you can draw a side chain next to a parallel step.
 4. Gates sit on the centre line unless placed in a side column.
-5. Joins enter a gate from its sides. Splits leave from one stem.
-6. Rework lines (dashed orange) run tight beside the arrow they return along, with the label on the outside. Rework to a box further up runs in its own lane, with the label halfway along.
-7. Labels on gate arrows sit halfway along the arrow.
-8. Loops (dashed purple) run in tight lanes on the left, the lower target on the inner lane, with each label next to its own line.
-9. Arrowheads always point into the target.
-10. Only the title and a legend at the top. Everything else is in the boxes, where people look for it.
+5. Joins enter a gate from its sides. Two or more arrows down from one box always split from one shared stem.
+6. Labels on arrows sit halfway along the arrow. A shared label goes on the stem; different labels go halfway down their own branch.
+7. Rework lines (dashed orange) run tight beside the arrow they return along, with the label on the outside.
+8. Rework to a box further up runs in its own lane. One such line is labelled halfway along; when a gate has several, each label sits on the line into its own target and its lane leaves room for it.
+9. Loops (dashed purple) run in tight lanes on the side of their target: left for left and centre boxes, right for right-hand boxes. The lower target gets the inner lane.
+10. With one or two loops on a side, their labels sit at the same height, the inner one facing the chart and the outer one facing away. With more, or with no clear space, each label sits on the line into its own target. A line break typed in Excel is kept; otherwise a label breaks before a bracket.
+11. Several lines into the same side of a box are spread apart, so they never meet at one point.
+12. Arrowheads always point into the target.
+13. Only the title and a legend at the top. Everything else is in the boxes, where people look for it.
 
 ## Limits
 
 - At most two boxes side by side in one row (left and right of the centre line).
-- Loops are always drawn on the left.
 - Needs a current browser: Chrome or Edge 80+, Firefox 113+ or Safari 16.4+.
 - `Load example` needs the page to be served (GitHub Pages or any web server). When you open `index.html` straight from disk, use `Open Excel file` instead.
 

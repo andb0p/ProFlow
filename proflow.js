@@ -395,15 +395,18 @@
         const side = s.x < t.x ? -1 : 1;
         pts = [[s.x, B(s)], [s.x, t.y - 4], [t.x + side * t.w / 2, t.y - 4]];
         kind = { kind: "side", x: s.x, side };
-      } else if (stemmed.has(s) || (outs.length >= 2 && outs.some((o) => !(Math.max(L(s), L(o.t)) + 20 < Math.min(R(s), R(o.t)) - 20)))) {
+      } else if (outs.length >= 2 || stemmed.has(s)) {   // rule: two or more arrows down always split from one stem
         const ym = B(s) + (Math.min(...outs.map((o) => T(o.t))) - B(s)) / 2;
         const ex = (t.x + clamp(s.x, L(t) + 20, R(t) - 20)) / 2;
         pts = [[s.x, B(s)], [s.x, ym], [ex, ym], [ex, T(t)]];
         stemPoint.set(s, [s.x, B(s) + (ym - B(s)) / 2]);
         kind = { kind: "stem", x: ex };
-        if (e.label && !doneLabel.has(s.id + "|" + e.label)) {
-          doneLabel.add(s.id + "|" + e.label);
+        const same = outs.every((o) => o.label === outs[0].label);
+        if (e.label && same && !doneLabel.has(s.id)) {   // one shared label: on the stem
+          doneLabel.add(s.id);
           labels.push({ x: s.x + 6, y: (B(s) + ym) / 2 + 3, text: e.label, anchor: "start", size: 9 });
+        } else if (e.label && !same) {                    // different labels: each halfway down its own branch
+          labels.push({ x: ex + 6, y: (ym + T(t)) / 2 + 3, text: e.label, anchor: "start", size: 9 });
         }
       } else if (overlap[0] + 8 < overlap[1] - 8) {
         const x = outs.length >= 2 ? clamp(t.x, overlap[0] + 20, overlap[1] - 20) : ins.length >= 2 ? clamp(s.x, overlap[0] + 16, overlap[1] - 16) : clamp(s.x, overlap[0] + 16, overlap[1] - 16);
@@ -422,7 +425,13 @@
       }
     }
 
-    const farLanes = [];
+    const entries = new Map();   // several lines into the same side of a box are spread apart
+    const entryY = (b, side) => {
+      const k = b.id + side, n = entries.get(k) || 0;
+      entries.set(k, n + 1);
+      return b.y + [0, -16, 16, -32, 32][n % 5];
+    };
+    const farLanes = [], far = [];
     const sidesUsed = new Map();
     for (const e of rework) {
       const g = e.s, t = e.t;
@@ -439,48 +448,86 @@
         const x = k.x + side * 14;
         lines.push({ pts: [[g.x + side * g.w / 2, g.y + 6], [x, g.y + 6], [x, B(t)]], color: C.rework, dash: true, width: 1.2 });
         labels.push({ x: x + side * 6, y: (B(t) + g.y) / 2 + 3, text: e.label, anchor: side > 0 ? "start" : "end", size: 9 });
-      } else {
-        const side = t.x <= g.x ? -1 : 1;
-        const between = M.boxes.filter((b) => b.y >= T(t) - 1 && b.y <= g.y + 1 && (side < 0 ? b.x <= g.x : b.x >= g.x));
-        const lane = side < 0 ? Math.min(...between.map(L)) - 22 : Math.max(...between.map(R)) + 22;
-        const y0 = g.y + 6;
-        lines.push({ pts: [[g.x + side * g.w / 2, y0], [lane, y0], [lane, t.y], [side < 0 ? L(t) : R(t), t.y]], color: C.rework, dash: true, width: 1.2 });
-        farLanes.push({ x: lane, y1: t.y, y2: y0 });
-        const wlines = wrap(e.label, 18);
-        wlines.forEach((l, i) => labels.push({ x: (g.x + side * g.w / 2 + lane) / 2, y: y0 + 14 + i * 11, text: l, anchor: "middle", size: 9 }));
+      } else far.push(e);
+    }
+    // far rework: own lane, lower target on the inner lane, room for the label when a gate has several
+    const farCount = new Map();
+    for (const e of far) farCount.set(e.s, (farCount.get(e.s) || 0) + 1);
+    const lastLane = { "-1": null, "1": null };
+    far.sort((a, b) => b.t.y - a.t.y);
+    for (const e of far) {
+      const g = e.s, t = e.t;
+      const side = t.x <= g.x ? -1 : 1;
+      const nth = farLanes.filter((f) => f.side === side && f.g === g).length;
+      const between = M.boxes.filter((b) => b.y >= T(t) - 1 && b.y <= g.y + 1 && (side < 0 ? b.x <= g.x : b.x >= g.x));
+      const room = 22 + (farCount.get(g) > 1 ? textWidth(e.label, 9) + 10 : 0);
+      let lane = side < 0 ? Math.min(...between.map(L)) - room : Math.max(...between.map(R)) + room;
+      const prev = lastLane[side];
+      if (prev !== null) lane = side < 0 ? Math.min(lane, prev - 14) : Math.max(lane, prev + 14);
+      lastLane[side] = lane;
+      const y0 = g.y + 6 + 7 * nth;   // each far rework leaves the gate at its own height
+      const ty = entryY(t, side);
+      lines.push({ pts: [[g.x + side * g.w / 2, y0], [lane, y0], [lane, ty], [side < 0 ? L(t) : R(t), ty]], color: C.rework, dash: true, width: 1.2 });
+      farLanes.push({ x: lane, y1: ty, y2: y0, side, g, label: e.label, gx: g.x + side * g.w / 2 });
+    }
+
+    // far rework labels: halfway along the line out of the gate, stacked when there are several
+    const byGate = new Map();
+    for (const f of farLanes) (byGate.get(f.g) || byGate.set(f.g, []).get(f.g)).push(f);
+    for (const fs of byGate.values()) {
+      if (fs.length === 1) {   // one: halfway along the line out of the gate
+        const f = fs[0];
+        wrap(f.label, 22).forEach((l, i) => labels.push({ x: (f.gx + f.x) / 2, y: f.y2 + 14 + i * 11, text: l, anchor: "middle", size: 9 }));
+      } else {                 // several: each on the line into its own target
+        for (const f of fs) labels.push({ x: f.x - f.side * 6, y: f.y1 - 5, text: f.label, anchor: f.side < 0 ? "start" : "end", size: 9 });
       }
     }
 
-    // loops: tight lanes on the left, the lower target on the inner lane
-    const minLeft = Math.min(...M.boxes.map(L), ...farLanes.map((f) => f.x));
+    // loops: tight lanes on the side of their target (left for left and centre targets), the lower target on the inner lane
     const tipY = (e) => (e.after ? (stemPoint.get(e.t) || [0, B(e.t)])[1] : e.t.y);
-    const sorted = loops.slice().sort((a, b) => tipY(b) - tipY(a));
-    const loopLabels = [];
-    sorted.forEach((e, k) => {
-      const lane = minLeft - 22 - k * 20;
-      const start = [L(e.s), e.s.y + (sorted.length > 1 ? (k === 0 ? -5 : 5) : 0)];
-      let tip;
-      if (e.after) tip = stemPoint.get(e.t) || [e.t.x, B(e.t) + 10];
-      else tip = [L(e.t), e.t.y];
-      lines.push({ pts: [start, [lane, start[1]], [lane, tip[1]], tip], color: C.loop, dash: true, width: 2 });
-      loopLabels.push({ lane, k, text: e.label, top: tip[1], bottom: start[1] });
-    });
-    if (loopLabels.length) {
+    const loopSide = (e) => (!e.after && e.t.col === "R" ? 1 : -1);
+    for (const side of [-1, 1]) {
+      const group = loops.filter((e) => loopSide(e) === side).sort((a, b) => tipY(b) - tipY(a));
+      if (!group.length) continue;
+      const edge = side < 0 ? Math.min(...M.boxes.map(L), ...farLanes.filter((f) => f.side < 0).map((f) => f.x))
+                            : Math.max(...M.boxes.map(R), ...farLanes.filter((f) => f.side > 0).map((f) => f.x));
+      const loopLabels = [];
+      group.forEach((e, k) => {
+        const lane = edge + side * (22 + k * 20);
+        const start = [side < 0 ? L(e.s) : R(e.s), e.s.y + (k - (group.length - 1) / 2) * 10];
+        const tip = e.after ? stemPoint.get(e.t) || [e.t.x, B(e.t) + 10] : [side < 0 ? L(e.t) : R(e.t), entryY(e.t, side)];
+        lines.push({ pts: [start, [lane, start[1]], [lane, tip[1]], tip], color: C.loop, dash: true, width: 2 });
+        loopLabels.push({ lane, k, text: e.label, top: tip[1], bottom: start[1], tip });
+      });
       const top = Math.max(...loopLabels.map((l) => l.top)), bottom = Math.min(...loopLabels.map((l) => l.bottom));
-      let best = (top + bottom) / 2, bestRoom = -Infinity;
+      let best = (top + bottom) / 2, bestRoom = -Infinity, found = false;
       for (let i = 4; i <= 36; i++) {
         const y = top + ((bottom - top) * i) / 40;
-        if (farLanes.some((f) => y > f.y1 - 30 && y < f.y2 + 30)) continue;
+        if (farLanes.some((f) => f.side === side && y > f.y1 - 30 && y < f.y2 + 30)) continue;
         const near = M.boxes.filter((b) => Math.abs(b.y - y) < b.h / 2 + 28);
-        const room = near.length ? Math.min(...near.map(L)) : 1e9;
-        if (room > bestRoom) { bestRoom = room; best = y; }
+        const room = near.length ? (side < 0 ? Math.min(...near.map(L)) : -Math.max(...near.map(R))) : 1e9;
+        if (room > bestRoom) { bestRoom = room; best = y; found = true; }
       }
       for (const l of loopLabels) {
-        const parts = l.text.includes(" (") ? [l.text.slice(0, l.text.indexOf(" (")), l.text.slice(l.text.indexOf(" (") + 1)] : wrap(l.text, 16);
-        parts.forEach((p, i) => labels.push({ x: l.k === 0 ? l.lane + 5 : l.lane - 5, y: best + i * 12, text: p, anchor: l.k === 0 ? "start" : "end", size: 10, bold: true, color: C.loop }));
+        const parts = loopLines(l.text);
+        const inner = l.k === 0;   // inner label faces the chart, outer label faces away, same height
+        if (loopLabels.length <= 2 && found)
+          parts.forEach((p, i) => labels.push({ x: l.lane + (inner ? -side : side) * 5, y: best + i * 12, text: p,
+            anchor: (inner ? -side : side) > 0 ? "start" : "end", size: 10, bold: true, color: C.loop }));
+        else   // three or more loops on one side, or no clear height: each label sits on the line into its own target
+          parts.forEach((p, i) => labels.push({ x: l.lane - side * 6, y: l.tip[1] - 5 - (parts.length - 1 - i) * 12, text: p,
+            anchor: side < 0 ? "start" : "end", size: 10, bold: true, color: C.loop }));
       }
     }
     return { lines, labels };
+  }
+
+  /** Loop label lines: a line break typed in Excel wins, else break before a bracket, else wrap at 18 characters. */
+  function loopLines(text) {
+    if (text.includes("\n")) return text.split("\n");
+    const i = text.indexOf(" (");
+    if (i > 0) return [text.slice(0, i), text.slice(i + 1)];
+    return wrap(text, 18);
   }
 
   function midpoint(pts) {
@@ -647,5 +694,5 @@
     return Object.assign(render(model), { problems, model });
   }
 
-  global.ProFlow = { readXlsx, buildModel, render, fromXlsx, version: "0.1.0" };
+  global.ProFlow = { readXlsx, buildModel, render, fromXlsx, version: "0.1.1" };
 })(typeof window !== "undefined" ? window : globalThis);
