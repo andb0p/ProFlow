@@ -1,0 +1,651 @@
+/*
+ * ProFlow - process flowcharts from an Excel file, drawn in the browser.
+ * No dependencies, no network requests: the file is read and drawn locally.
+ * MIT licence.
+ *
+ * Sections:
+ *   1. Reading .xlsx files (zip + XML, using the browser's own decompression)
+ *   2. Turning the sheets into a model (settings, boxes, items, edges)
+ *   3. Measuring and sizing boxes
+ *   4. Layout (rows, columns, one fixed vertical gap)
+ *   5. Routing arrows (flow, joins, splits, rework, loops)
+ *   6. Drawing SVG
+ */
+(function (global) {
+  "use strict";
+
+  /* ------------------------------------------------------------------ */
+  /* 1. Reading .xlsx                                                     */
+  /* ------------------------------------------------------------------ */
+
+  async function inflateRaw(bytes) {
+    const ds = new DecompressionStream("deflate-raw");
+    const out = new Response(new Blob([bytes]).stream().pipeThrough(ds));
+    return new Uint8Array(await out.arrayBuffer());
+  }
+
+  async function unzip(buffer) {
+    const u8 = new Uint8Array(buffer);
+    const dv = new DataView(buffer);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("This is not an .xlsx file (no zip directory found).");
+    const count = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    const files = {};
+    const dec = new TextDecoder();
+    for (let k = 0; k < count; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true);
+      const csize = dv.getUint32(p + 20, true);
+      const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+      const local = dv.getUint32(p + 42, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+      const lnlen = dv.getUint16(local + 26, true), lelen = dv.getUint16(local + 28, true);
+      const start = local + 30 + lnlen + lelen;
+      files[name] = { method, data: u8.subarray(start, start + csize) };
+      p += 46 + nlen + elen + clen;
+    }
+    return {
+      has: (n) => n in files,
+      text: async (n) => {
+        const f = files[n];
+        if (!f) return null;
+        const raw = f.method === 0 ? f.data : await inflateRaw(f.data);
+        return dec.decode(raw);
+      },
+    };
+  }
+
+  const xml = (s) => new DOMParser().parseFromString(s, "application/xml");
+  const tags = (node, name) => Array.from(node.getElementsByTagNameNS("*", name));
+  const colIndex = (ref) => {
+    const letters = ref.replace(/[0-9]/g, "");
+    let n = 0;
+    for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
+    return n - 1;
+  };
+
+  /** Returns { sheetName: [[cell, cell, ...], ...] } with every cell as a trimmed string. */
+  async function readXlsx(buffer) {
+    const zip = await unzip(buffer);
+    const wb = xml(await zip.text("xl/workbook.xml"));
+    const relsText = await zip.text("xl/_rels/workbook.xml.rels");
+    const rels = {};
+    if (relsText) for (const r of tags(xml(relsText), "Relationship")) rels[r.getAttribute("Id")] = r.getAttribute("Target");
+    const sst = [];
+    const sstText = await zip.text("xl/sharedStrings.xml");
+    if (sstText) for (const si of tags(xml(sstText), "si")) sst.push(tags(si, "t").map((t) => t.textContent).join(""));
+    const out = {};
+    for (const sh of tags(wb, "sheet")) {
+      const rid = sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || sh.getAttribute("r:id");
+      let target = rels[rid] || "";
+      target = target.replace(/^\//, "");
+      const path = target.startsWith("xl/") ? target : "xl/" + target;
+      const text = await zip.text(path);
+      if (!text) continue;
+      const rows = [];
+      for (const row of tags(xml(text), "row")) {
+        const r = parseInt(row.getAttribute("r"), 10) - 1;
+        const cells = [];
+        for (const c of tags(row, "c")) {
+          const t = c.getAttribute("t");
+          const v = tags(c, "v")[0];
+          let val = "";
+          if (t === "s") val = sst[parseInt(v ? v.textContent : "0", 10)] || "";
+          else if (t === "inlineStr") val = tags(c, "t").map((x) => x.textContent).join("");
+          else if (t === "b") val = v && v.textContent === "1" ? "TRUE" : "FALSE";
+          else if (v) {
+            val = v.textContent;
+            if (/^-?\d+\.0+$/.test(val)) val = val.replace(/\.0+$/, "");
+          }
+          cells[colIndex(c.getAttribute("r"))] = String(val).trim();
+        }
+        rows[r] = Array.from(cells, (x) => x || "");
+      }
+      out[sh.getAttribute("name")] = Array.from(rows, (x) => x || []);
+    }
+    return out;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 2. Model                                                             */
+  /* ------------------------------------------------------------------ */
+
+  const DEFAULTS = {
+    Title: "Process",
+    Version: "",
+    Stages: "A, B, C, D, P",
+    StageColours: "#FDE68A, #BFDBFE, #BBF7D0, #E9D5FF, #FECACA",
+    StageColumns: "Prelim, Release",
+    ItemColumn: "Deliverable",
+    ChapterColumn: "Chapters",
+    PointerColumn: "Pointer",
+    GateNote: "",
+    ReworkLabel: "No: rework",
+    VerticalGap: "34",
+    Seam: "12",
+    NameWrap: "40",
+    CellWrap: "18",
+    LegendGate: "Gate",
+    LegendWait: "Calendar wait",
+    LegendPointer: "Pointer (work lives elsewhere)",
+  };
+
+  const list = (s) => String(s || "").split(",").map((x) => x.trim()).filter(Boolean);
+
+  /** "P3 [Yes]; P4A [Yes: start]" -> [{to, label, after}] */
+  function parseLinks(s) {
+    const out = [];
+    for (const part of String(s || "").split(/[;\n]/)) {
+      const m = part.trim().match(/^([^\[]+?)\s*(?:\[(.*)\])?$/);
+      if (!m || !m[1].trim()) continue;
+      let to = m[1].trim(), after = false;
+      if (/^after:/i.test(to)) { after = true; to = to.replace(/^after:\s*/i, ""); }
+      out.push({ to, label: (m[2] || "").trim(), after });
+    }
+    return out;
+  }
+
+  function table(rows) {
+    const clean = rows.filter((r) => r && r.some((c) => c));
+    if (!clean.length) return { head: [], body: [] };
+    const head = clean[0].map((h) => h.trim());
+    const body = clean.slice(1).map((r) => {
+      const o = {};
+      head.forEach((h, i) => { if (h) o[h] = (r[i] || "").trim(); });
+      return o;
+    });
+    return { head, body };
+  }
+
+  /** Builds the model from sheets. Returns { model, problems }. */
+  function buildModel(sheets) {
+    const problems = [];
+    const find = (name) => {
+      const k = Object.keys(sheets).find((s) => s.toLowerCase() === name.toLowerCase());
+      return k ? sheets[k] : null;
+    };
+    const S = Object.assign({}, DEFAULTS);
+    const set = find("Settings");
+    if (set) for (const r of set) if (r && r[0] && r[0].trim() && r[0].trim() !== "Key") S[r[0].trim()] = (r[1] || "").trim();
+    const boxSheet = find("Boxes");
+    if (!boxSheet) throw new Error('The file has no "Boxes" sheet. Start from the ProFlow template.');
+    const bt = table(boxSheet);
+    const boxes = [];
+    const byId = {};
+    for (const r of bt.body) {
+      const id = r.ID;
+      if (!id) continue;
+      if (byId[id]) { problems.push(`Box ID "${id}" is used twice.`); continue; }
+      const type = (r.Type || "Step").trim();
+      const T = type.charAt(0).toUpperCase() + type.slice(1).toLowerCase();
+      if (!["Start", "Step", "Gate", "Wait", "End"].includes(T)) problems.push(`Box "${id}": unknown type "${type}" (use Start, Step, Gate, Wait or End).`);
+      const row = parseFloat(r.Row);
+      if (isNaN(row)) problems.push(`Box "${id}": the Row column needs a number.`);
+      const col = (r.Column || "C").trim().toUpperCase().charAt(0);
+      const b = { id, type: T, label: r.Label || id, row: isNaN(row) ? 0 : row, col: "LCR".includes(col) ? col : "C",
+        next: parseLinks(r.Next), ifNo: parseLinks(r["If no"]), note: r.Note || "", items: [] };
+      if (T === "Gate" && !b.note) b.note = S.GateNote;
+      boxes.push(b); byId[id] = b;
+    }
+    const itemSheet = find("Items");
+    const it = itemSheet ? table(itemSheet) : { head: [], body: [] };
+    const stageCols = list(S.StageColumns);
+    const special = new Set(["Box", S.ChapterColumn, S.PointerColumn]);
+    const columns = it.head.filter((h) => h && !special.has(h));
+    for (const r of it.body) {
+      if (!r.Box) continue;
+      const b = byId[r.Box];
+      if (!b) { problems.push(`Item "${r[S.ItemColumn] || "?"}" points to box "${r.Box}", which is not in Boxes.`); continue; }
+      if (b.type !== "Step") { problems.push(`Item "${r[S.ItemColumn] || "?"}": only Step boxes can have items (box "${r.Box}" is a ${b.type}).`); continue; }
+      b.items.push(r);
+    }
+    for (const b of boxes)
+      for (const l of b.next.concat(b.ifNo))
+        if (!byId[l.to]) problems.push(`Box "${b.id}" links to "${l.to}", which is not in Boxes.`);
+    const stages = list(S.Stages), colours = list(S.StageColours);
+    const stageColour = {};
+    stages.forEach((s, i) => (stageColour[s] = colours[i] || "#E5E7EB"));
+    return { model: { S, boxes, byId, columns, stageCols, stages, stageColour }, problems };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 3. Measuring                                                         */
+  /* ------------------------------------------------------------------ */
+
+  const FONT = "Arial, Helvetica, sans-serif";
+  const C = {
+    flow: "#475569", rework: "#C2410C", loop: "#7C3AED", grid: "#CBD5E1", head: "#E2E8F0",
+    stepFill: "#F8FAFC", stepLine: "#475569", gateFill: "#FEF3C7", gateLine: "#A16207", gateNote: "#7C2D12",
+    waitFill: "#F3E8FF", waitLine: "#7C3AED", startFill: "#E2E8F0", endFill: "#DCFCE7", endLine: "#166534",
+    text: "#0F172A", muted: "#94A3B8", chapter: "#64748B", pointerFill: "#F8FAFC",
+  };
+  let ctx = null;
+  function textWidth(s, size, weight, italic) {
+    if (!ctx) ctx = document.createElement("canvas").getContext("2d");
+    ctx.font = `${italic ? "italic " : ""}${weight || "normal"} ${size}px ${FONT}`;
+    return ctx.measureText(s).width;
+  }
+  function wrap(text, max) {
+    const out = [];
+    for (const para of String(text || "").split(/\n/)) {
+      let line = "";
+      for (const w of para.split(/\s+/).filter(Boolean)) {
+        if (line && (line + " " + w).length > max) { out.push(line); line = w; }
+        else line = line ? line + " " + w : w;
+      }
+      out.push(line);
+    }
+    return out.length ? out : [""];
+  }
+  /** Wraps a role list like "Senior engineer + Safety manager" after each "+". */
+  function wrapCell(text, max) {
+    const t = String(text || "");
+    if (t.includes("\n") || t.length <= max) return t.split("\n");
+    if (t.includes("+")) {
+      const parts = t.split("+").map((x) => x.trim());
+      return parts.map((p, i) => (i < parts.length - 1 ? p + " +" : p));
+    }
+    return wrap(t, max);
+  }
+
+  const F = { title: 14, sub: 11, head: 9, item: 9.5, cell: 9, chapter: 8, gate: 11, note: 8 };
+  const LH = (size) => Math.round(size * 1.3 * 10) / 10;
+  const PAD = 14, CP = 5;
+
+  function sizeStep(b, M) {
+    const S = M.S;
+    const cols = M.columns;
+    const nameCol = S.ItemColumn;
+    const rows = b.items.map((it) => {
+      const pointer = (it[S.PointerColumn] || "").trim();
+      const cells = cols.map((c) => {
+        if (pointer) {
+          if (c === nameCol) return { lines: wrap(it[c], +S.NameWrap), size: F.cell, italic: true, color: C.muted };
+          const firstText = cols.find((x) => x !== nameCol && !M.stageCols.includes(x));
+          if (c === firstText) return { lines: ["→ " + pointer], size: F.cell, italic: true, color: C.muted };
+          return { lines: [""], size: F.cell };
+        }
+        if (M.stageCols.includes(c)) return { lines: [it[c] || ""], size: 9.5, bold: true, center: true, fill: it[c] ? M.stageColour[it[c]] || "#E5E7EB" : "#FFFFFF" };
+        if (c === nameCol) {
+          const chapters = (it[S.ChapterColumn] || "").split("|").map((x) => x.trim()).filter(Boolean);
+          return { lines: wrap(it[c], +S.NameWrap), size: F.item, chapters };
+        }
+        const v = it[c] || "";
+        return { lines: wrapCell(v, +S.CellWrap), size: F.cell, color: v.startsWith("?") ? C.muted : C.text };
+      });
+      return { pointer: !!pointer, cells };
+    });
+    const widths = cols.map((c, i) => {
+      let w = textWidth(c, F.head, "bold");
+      for (const r of rows) {
+        const cell = r.cells[i];
+        for (const l of cell.lines) w = Math.max(w, textWidth(l, cell.size, cell.bold ? "bold" : "normal", cell.italic));
+        for (const l of cell.chapters || []) w = Math.max(w, textWidth(l, F.chapter) + 8);
+      }
+      return Math.ceil(w + 2 * CP + (M.stageCols.includes(c) ? 12 : 0));
+    });
+    const heights = rows.map((r) =>
+      Math.ceil(Math.max(...r.cells.map((cell) => cell.lines.length * LH(cell.size) + (cell.chapters || []).length * LH(F.chapter))) + 2 * CP));
+    const headH = Math.ceil(LH(F.head) + 2 * CP);
+    const tableW = widths.reduce((a, b) => a + b, 0);
+    const tableH = rows.length ? headH + heights.reduce((a, b) => a + b, 0) : 0;
+    const titleW = textWidth(b.label, F.title, "bold");
+    const subLines = b.note ? wrap(b.note, 80) : [];
+    const subW = Math.max(0, ...subLines.map((l) => textWidth(l, F.sub, "normal", true)));
+    b.table = { cols, widths, rows, heights, headH, tableW, tableH };
+    b.subLines = subLines;
+    b.w = Math.ceil(Math.max(tableW, titleW, subW) + 2 * PAD);
+    b.h = Math.ceil(PAD + LH(F.title) + subLines.length * LH(F.sub) + (rows.length ? 10 + tableH : 0) + PAD);
+  }
+
+  function sizeBox(b, M) {
+    if (b.type === "Step") return sizeStep(b, M);
+    if (b.type === "Gate") {
+      b.lines = wrap(b.label, 44);
+      b.noteLines = b.note ? wrap(b.note, 60) : [];
+      const w = Math.max(...b.lines.map((l) => textWidth(l, F.gate, "bold")), ...b.noteLines.map((l) => textWidth(l, F.note)));
+      b.w = Math.ceil(w + 2 * 18);
+      b.h = Math.ceil(b.lines.length * LH(F.gate) + b.noteLines.length * LH(F.note) + 2 * 10);
+    } else if (b.type === "Wait") {
+      b.lines = wrap(b.label, 40);
+      b.noteLines = b.note ? wrap(b.note, 50) : [];
+      const w = Math.max(...b.lines.map((l) => textWidth(l, F.gate, "bold")), ...b.noteLines.map((l) => textWidth(l, 10)));
+      b.w = Math.ceil(w + 2 * PAD);
+      b.h = Math.ceil(b.lines.length * LH(F.gate) + b.noteLines.length * LH(10) + 2 * 10);
+    } else if (b.type === "Start") {
+      b.lines = wrap(b.label, 44);
+      const w = Math.max(...b.lines.map((l) => textWidth(l, 10)));
+      b.w = Math.ceil(w + 70);
+      b.h = Math.ceil(b.lines.length * LH(10) + 26);
+    } else {
+      b.lines = wrap(b.label, 70);
+      const w = Math.max(...b.lines.map((l) => textWidth(l, 12, "bold")));
+      b.w = Math.ceil(w + 2 * 18);
+      b.h = Math.ceil(b.lines.length * LH(12) + 2 * 10);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 4. Layout                                                            */
+  /* ------------------------------------------------------------------ */
+
+  const L = (b) => b.x - b.w / 2, R = (b) => b.x + b.w / 2, T = (b) => b.y - b.h / 2, B = (b) => b.y + b.h / 2;
+
+  function layout(M) {
+    const gap = +M.S.VerticalGap, seam = +M.S.Seam;
+    const rows = [...new Set(M.boxes.map((b) => b.row))].sort((a, b) => a - b);
+    const placed = [];
+    const lastIn = { L: null, R: null };
+    for (const r of rows) {
+      const inRow = M.boxes.filter((b) => b.row === r);
+      const hasL = inRow.some((b) => b.col === "L"), hasR = inRow.some((b) => b.col === "R");
+      for (const b of inRow) {
+        if (b.col === "C") b.x = 0;
+        else if (b.col === "L") b.x = hasR || !lastIn.L ? -seam / 2 - b.w / 2 : lastIn.L.x;
+        else b.x = hasL || !lastIn.R ? seam / 2 + b.w / 2 : lastIn.R.x;
+      }
+      let top = 0;
+      for (const b of inRow) {
+        for (const p of placed) if (L(p) < R(b) - 1 && R(p) > L(b) + 1) top = Math.max(top, B(p) + gap);
+      }
+      for (const b of inRow) b.y = top + b.h / 2;
+      for (const b of inRow) { placed.push(b); if (b.col !== "C") lastIn[b.col] = b; }
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 5. Routing                                                           */
+  /* ------------------------------------------------------------------ */
+
+  const clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+
+  function route(M) {
+    const lines = [], labels = [];
+    const by = M.byId;
+    const forward = [], loops = [], rework = [];
+    for (const b of M.boxes) {
+      for (const l of b.next) {
+        const t = by[l.to];
+        if (!t) continue;
+        if (t.row > b.row && !l.after) forward.push({ s: b, t, label: l.label });
+        else loops.push({ s: b, t, label: l.label, after: l.after });
+      }
+      for (const l of b.ifNo) if (by[l.to]) rework.push({ s: b, t: by[l.to], label: l.label || M.S.ReworkLabel });
+    }
+    const incoming = new Map(), outgoing = new Map();
+    for (const e of forward) {
+      (incoming.get(e.t) || incoming.set(e.t, []).get(e.t)).push(e);
+      (outgoing.get(e.s) || outgoing.set(e.s, []).get(e.s)).push(e);
+    }
+    const stemmed = new Set(loops.filter((e) => e.after).map((e) => e.t));
+    const stemPoint = new Map();
+    const flowGeom = new Map(); // edge -> {kind, x}
+    const doneLabel = new Set();
+
+    for (const e of forward) {
+      const s = e.s, t = e.t;
+      const ins = incoming.get(t), outs = outgoing.get(s);
+      const overlap = [Math.max(L(s), L(t)), Math.min(R(s), R(t))];
+      let pts, kind;
+      if (t.type === "Gate" && ins.length >= 2 && (s.x < L(t) || s.x > R(t))) {
+        const side = s.x < t.x ? -1 : 1;
+        pts = [[s.x, B(s)], [s.x, t.y - 4], [t.x + side * t.w / 2, t.y - 4]];
+        kind = { kind: "side", x: s.x, side };
+      } else if (stemmed.has(s) || (outs.length >= 2 && outs.some((o) => !(Math.max(L(s), L(o.t)) + 20 < Math.min(R(s), R(o.t)) - 20)))) {
+        const ym = B(s) + (Math.min(...outs.map((o) => T(o.t))) - B(s)) / 2;
+        const ex = (t.x + clamp(s.x, L(t) + 20, R(t) - 20)) / 2;
+        pts = [[s.x, B(s)], [s.x, ym], [ex, ym], [ex, T(t)]];
+        stemPoint.set(s, [s.x, B(s) + (ym - B(s)) / 2]);
+        kind = { kind: "stem", x: ex };
+        if (e.label && !doneLabel.has(s.id + "|" + e.label)) {
+          doneLabel.add(s.id + "|" + e.label);
+          labels.push({ x: s.x + 6, y: (B(s) + ym) / 2 + 3, text: e.label, anchor: "start", size: 9 });
+        }
+      } else if (overlap[0] + 8 < overlap[1] - 8) {
+        const x = outs.length >= 2 ? clamp(t.x, overlap[0] + 20, overlap[1] - 20) : ins.length >= 2 ? clamp(s.x, overlap[0] + 16, overlap[1] - 16) : clamp(s.x, overlap[0] + 16, overlap[1] - 16);
+        pts = [[x, B(s)], [x, T(t)]];
+        kind = { kind: "top", x };
+      } else {
+        const ym = B(s) + (T(t) - B(s)) / 2;
+        pts = [[s.x, B(s)], [s.x, ym], [t.x, ym], [t.x, T(t)]];
+        kind = { kind: "z", x: t.x };
+      }
+      flowGeom.set(s.id + ">" + t.id, kind);
+      lines.push({ pts, color: C.flow, dash: false, width: 1.2 });
+      if (e.label && kind.kind !== "stem") {
+        const [mx, my, vert] = midpoint(pts);
+        labels.push(vert ? { x: mx + 6, y: my + 3, text: e.label, anchor: "start", size: 9 } : { x: mx, y: my - 4, text: e.label, anchor: "middle", size: 9 });
+      }
+    }
+
+    const farLanes = [];
+    const sidesUsed = new Map();
+    for (const e of rework) {
+      const g = e.s, t = e.t;
+      const k = flowGeom.get(t.id + ">" + g.id);
+      if (k && k.kind === "top") {
+        const used = sidesUsed.get(g) || 0;
+        sidesUsed.set(g, used + 1);
+        const side = used % 2 === 0 ? 1 : -1;
+        const x = k.x + side * 16;
+        lines.push({ pts: [[x, T(g)], [x, B(t)]], color: C.rework, dash: true, width: 1.2 });
+        labels.push({ x: x + side * 6, y: (T(g) + B(t)) / 2 + 3, text: e.label, anchor: side > 0 ? "start" : "end", size: 9 });
+      } else if (k && k.kind === "side") {
+        const side = k.side;
+        const x = k.x + side * 14;
+        lines.push({ pts: [[g.x + side * g.w / 2, g.y + 6], [x, g.y + 6], [x, B(t)]], color: C.rework, dash: true, width: 1.2 });
+        labels.push({ x: x + side * 6, y: (B(t) + g.y) / 2 + 3, text: e.label, anchor: side > 0 ? "start" : "end", size: 9 });
+      } else {
+        const side = t.x <= g.x ? -1 : 1;
+        const between = M.boxes.filter((b) => b.y >= T(t) - 1 && b.y <= g.y + 1 && (side < 0 ? b.x <= g.x : b.x >= g.x));
+        const lane = side < 0 ? Math.min(...between.map(L)) - 22 : Math.max(...between.map(R)) + 22;
+        const y0 = g.y + 6;
+        lines.push({ pts: [[g.x + side * g.w / 2, y0], [lane, y0], [lane, t.y], [side < 0 ? L(t) : R(t), t.y]], color: C.rework, dash: true, width: 1.2 });
+        farLanes.push({ x: lane, y1: t.y, y2: y0 });
+        const wlines = wrap(e.label, 18);
+        wlines.forEach((l, i) => labels.push({ x: (g.x + side * g.w / 2 + lane) / 2, y: y0 + 14 + i * 11, text: l, anchor: "middle", size: 9 }));
+      }
+    }
+
+    // loops: tight lanes on the left, the lower target on the inner lane
+    const minLeft = Math.min(...M.boxes.map(L), ...farLanes.map((f) => f.x));
+    const tipY = (e) => (e.after ? (stemPoint.get(e.t) || [0, B(e.t)])[1] : e.t.y);
+    const sorted = loops.slice().sort((a, b) => tipY(b) - tipY(a));
+    const loopLabels = [];
+    sorted.forEach((e, k) => {
+      const lane = minLeft - 22 - k * 20;
+      const start = [L(e.s), e.s.y + (sorted.length > 1 ? (k === 0 ? -5 : 5) : 0)];
+      let tip;
+      if (e.after) tip = stemPoint.get(e.t) || [e.t.x, B(e.t) + 10];
+      else tip = [L(e.t), e.t.y];
+      lines.push({ pts: [start, [lane, start[1]], [lane, tip[1]], tip], color: C.loop, dash: true, width: 2 });
+      loopLabels.push({ lane, k, text: e.label, top: tip[1], bottom: start[1] });
+    });
+    if (loopLabels.length) {
+      const top = Math.max(...loopLabels.map((l) => l.top)), bottom = Math.min(...loopLabels.map((l) => l.bottom));
+      let best = (top + bottom) / 2, bestRoom = -Infinity;
+      for (let i = 4; i <= 36; i++) {
+        const y = top + ((bottom - top) * i) / 40;
+        if (farLanes.some((f) => y > f.y1 - 30 && y < f.y2 + 30)) continue;
+        const near = M.boxes.filter((b) => Math.abs(b.y - y) < b.h / 2 + 28);
+        const room = near.length ? Math.min(...near.map(L)) : 1e9;
+        if (room > bestRoom) { bestRoom = room; best = y; }
+      }
+      for (const l of loopLabels) {
+        const parts = l.text.includes(" (") ? [l.text.slice(0, l.text.indexOf(" (")), l.text.slice(l.text.indexOf(" (") + 1)] : wrap(l.text, 16);
+        parts.forEach((p, i) => labels.push({ x: l.k === 0 ? l.lane + 5 : l.lane - 5, y: best + i * 12, text: p, anchor: l.k === 0 ? "start" : "end", size: 10, bold: true, color: C.loop }));
+      }
+    }
+    return { lines, labels };
+  }
+
+  function midpoint(pts) {
+    const seg = [];
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const L_ = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      seg.push(L_); total += L_;
+    }
+    let half = total / 2;
+    for (let i = 1; i < pts.length; i++) {
+      if (half <= seg[i - 1] && seg[i - 1] > 0) {
+        const f = half / seg[i - 1];
+        const a = pts[i - 1], b = pts[i];
+        return [a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]), Math.abs(b[0] - a[0]) < Math.abs(b[1] - a[1])];
+      }
+      half -= seg[i - 1];
+    }
+    return [pts[0][0], pts[0][1], true];
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 6. Drawing                                                           */
+  /* ------------------------------------------------------------------ */
+
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const txt = (x, y, s, o = {}) =>
+    `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" xml:space="preserve" font-family="${FONT}" font-size="${o.size || 10}"${o.bold ? ' font-weight="bold"' : ""}${o.italic ? ' font-style="italic"' : ""} fill="${o.color || C.text}"${o.anchor ? ` text-anchor="${o.anchor}"` : ""}>${esc(s)}</text>`;
+
+  function drawStep(b, M) {
+    const out = [];
+    const x0 = L(b), y0 = T(b);
+    out.push(`<rect x="${x0}" y="${y0}" width="${b.w}" height="${b.h}" rx="10" fill="${C.stepFill}" stroke="${C.stepLine}" stroke-width="1.4"/>`);
+    let y = y0 + PAD + F.title;
+    out.push(txt(x0 + PAD, y, b.label, { size: F.title, bold: true }));
+    for (const l of b.subLines) { y += LH(F.sub); out.push(txt(x0 + PAD, y, l, { size: F.sub, italic: true, color: C.stepLine })); }
+    const tb = b.table;
+    if (!tb.rows.length) return out.join("");
+    let ty = y0 + PAD + LH(F.title) + b.subLines.length * LH(F.sub) + 10;
+    const tx = x0 + PAD;
+    let cx = tx;
+    tb.cols.forEach((c, i) => {
+      out.push(`<rect x="${cx}" y="${ty}" width="${tb.widths[i]}" height="${tb.headH}" fill="${C.head}" stroke="${C.grid}" stroke-width="0.8"/>`);
+      out.push(txt(cx + CP, ty + CP + F.head, c, { size: F.head, bold: true }));
+      cx += tb.widths[i];
+    });
+    ty += tb.headH;
+    tb.rows.forEach((r, ri) => {
+      const h = tb.heights[ri];
+      let x = tx;
+      r.cells.forEach((cell, i) => {
+        const w = tb.widths[i];
+        const fill = r.pointer ? C.pointerFill : cell.fill || "#FFFFFF";
+        out.push(`<rect x="${x}" y="${ty}" width="${w}" height="${h}" fill="${fill}" stroke="${C.grid}" stroke-width="0.8"/>`);
+        const lh = LH(cell.size);
+        const contentH = cell.lines.length * lh + (cell.chapters || []).length * LH(F.chapter);
+        // names with chapters start at the top; everything else is centred vertically
+        let base = (cell.chapters && cell.chapters.length ? ty + CP : ty + (h - contentH) / 2) + cell.size * 0.95;
+        for (const l of cell.lines) {
+          out.push(txt(cell.center ? x + w / 2 : x + CP, base, l, { size: cell.size, bold: cell.bold, italic: cell.italic, color: cell.color, anchor: cell.center ? "middle" : null }));
+          base += lh;
+        }
+        base += LH(F.chapter) - lh;
+        for (const ch of cell.chapters || []) {
+          out.push(txt(x + CP + 8, base, ch, { size: F.chapter, color: C.chapter }));
+          base += LH(F.chapter);
+        }
+        x += w;
+      });
+      ty += h;
+    });
+    return out.join("");
+  }
+
+  function drawBox(b, M) {
+    if (b.type === "Step") return drawStep(b, M);
+    const x0 = L(b), y0 = T(b), out = [];
+    if (b.type === "Gate") {
+      out.push(`<rect x="${x0}" y="${y0}" width="${b.w}" height="${b.h}" rx="14" fill="${C.gateFill}" stroke="${C.gateLine}" stroke-width="2.2"/>`);
+      let y = y0 + 10 + F.gate;
+      for (const l of b.lines) { out.push(txt(b.x, y, l, { size: F.gate, bold: true, anchor: "middle" })); y += LH(F.gate); }
+      y += -LH(F.gate) + LH(F.note) + 1;
+      for (const l of b.noteLines) { out.push(txt(b.x, y, l, { size: F.note, color: C.gateNote, anchor: "middle" })); y += LH(F.note); }
+    } else if (b.type === "Wait") {
+      out.push(`<rect x="${x0}" y="${y0}" width="${b.w}" height="${b.h}" rx="10" fill="${C.waitFill}" stroke="${C.waitLine}" stroke-width="1.4" stroke-dasharray="5 3"/>`);
+      let y = y0 + 10 + F.gate;
+      for (const l of b.lines) { out.push(txt(x0 + PAD, y, l, { size: F.gate, bold: true })); y += LH(F.gate); }
+      for (const l of b.noteLines) { out.push(txt(x0 + PAD, y, l, { size: 10 })); y += LH(10); }
+    } else if (b.type === "Start") {
+      out.push(`<ellipse cx="${b.x}" cy="${b.y}" rx="${b.w / 2}" ry="${b.h / 2}" fill="${C.startFill}" stroke="${C.stepLine}" stroke-width="1.2"/>`);
+      let y = b.y - (b.lines.length * LH(10)) / 2 + 10;
+      for (const l of b.lines) { out.push(txt(b.x, y, l, { size: 10, anchor: "middle" })); y += LH(10); }
+    } else {
+      out.push(`<rect x="${x0}" y="${y0}" width="${b.w}" height="${b.h}" rx="12" fill="${C.endFill}" stroke="${C.endLine}" stroke-width="2"/>`);
+      let y = b.y - (b.lines.length * LH(12)) / 2 + 12;
+      for (const l of b.lines) { out.push(txt(b.x, y, l, { size: 12, bold: true, anchor: "middle" })); y += LH(12); }
+    }
+    return out.join("");
+  }
+
+  function drawLine(l) {
+    const d = l.pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+    const id = l.color === C.loop ? "aLoop" : l.color === C.rework ? "aRework" : "aFlow";
+    return `<path d="${d}" fill="none" stroke="${l.color}" stroke-width="${l.width}"${l.dash ? ` stroke-dasharray="${l.width > 1.5 ? "6 4" : "5 3"}"` : ""} marker-end="url(#${id})"/>`;
+  }
+
+  function legend(M, y, used) {
+    const items = [];
+    for (const s of M.stages) items.push({ w: 22, fill: M.stageColour[s], line: "#94A3B8", text: s, bold: false });
+    items.push({ gap: 18 });
+    items.push({ text: M.S.LegendGate, fill: C.gateFill, line: C.gateLine, lw: 2 });
+    if (used.wait) items.push({ text: M.S.LegendWait, fill: C.waitFill, line: C.waitLine });
+    if (used.pointer) items.push({ text: M.S.LegendPointer, fill: C.pointerFill, line: C.grid, italic: true, color: C.muted });
+    let w = 0;
+    for (const it of items) { it.ww = it.gap || it.w || Math.ceil(textWidth(it.text, 12, "normal", it.italic) + 14); w += it.ww + (it.gap ? 0 : 4); }
+    let x = -w / 2;
+    const out = [];
+    for (const it of items) {
+      if (it.gap) { x += it.gap; continue; }
+      out.push(`<rect x="${x}" y="${y}" width="${it.ww}" height="22" fill="${it.fill}" stroke="${it.line}" stroke-width="${it.lw || 1}"/>`);
+      out.push(txt(x + it.ww / 2, y + 15.5, it.text, { size: 12, italic: it.italic, color: it.color, anchor: "middle" }));
+      x += it.ww + 4;
+    }
+    return { svg: out.join(""), w };
+  }
+
+  /** Model -> { svg, width, height } */
+  function render(M) {
+    for (const b of M.boxes) sizeBox(b, M);
+    layout(M);
+    const { lines, labels } = route(M);
+    const used = { wait: M.boxes.some((b) => b.type === "Wait"), pointer: M.boxes.some((b) => b.items.some((i) => (i[M.S.PointerColumn] || "").trim())) };
+    const title = M.S.Title + (M.S.Version ? " " + M.S.Version : "");
+    const headH = 80;
+    const leg = legend(M, -headH + 34, used);
+    let minX = Math.min(...M.boxes.map(L), -leg.w / 2), maxX = Math.max(...M.boxes.map(R), leg.w / 2);
+    for (const l of lines) for (const p of l.pts) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); }
+    for (const t of labels) {
+      const w = textWidth(t.text, t.size, t.bold ? "bold" : "normal");
+      const a = t.anchor === "end" ? t.x - w : t.anchor === "middle" ? t.x - w / 2 : t.x;
+      minX = Math.min(minX, a); maxX = Math.max(maxX, a + w);
+    }
+    const maxY = Math.max(...M.boxes.map(B));
+    const m = 24;
+    const vx = minX - m, vy = -headH - m, W = maxX - minX + 2 * m, H = maxY + headH + 2 * m;
+    const marker = (id, col) => `<marker id="${id}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="${col}"/></marker>`;
+    const parts = [
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${W.toFixed(1)} ${H.toFixed(1)}" width="${Math.ceil(W)}" height="${Math.ceil(H)}">`,
+      `<defs>${marker("aFlow", C.flow)}${marker("aRework", C.rework)}${marker("aLoop", C.loop)}</defs>`,
+      `<rect x="${vx}" y="${vy}" width="${W}" height="${H}" fill="#FFFFFF"/>`,
+      txt(0, -headH + 16, title, { size: 18, anchor: "middle" }),
+      leg.svg,
+      ...lines.map(drawLine),
+      ...M.boxes.map((b) => drawBox(b, M)),
+      ...labels.map((t) => txt(t.x, t.y, t.text, { size: t.size, bold: t.bold, color: t.color || C.text, anchor: t.anchor })),
+      `</svg>`,
+    ];
+    return { svg: parts.join("\n"), width: Math.ceil(W), height: Math.ceil(H) };
+  }
+
+  async function fromXlsx(buffer) {
+    const sheets = await readXlsx(buffer);
+    const { model, problems } = buildModel(sheets);
+    return Object.assign(render(model), { problems, model });
+  }
+
+  global.ProFlow = { readXlsx, buildModel, render, fromXlsx, version: "0.1.0" };
+})(typeof window !== "undefined" ? window : globalThis);
