@@ -46,7 +46,7 @@ An arrow to an earlier row becomes a loop. `after:G1 [Next build]` makes a loop 
 - **Chapters**: parts listed under the name, separated by `|`.
 - **Pointer**: who owns the work if it lives in another process. The row is drawn grey with an arrow to the owner.
 
-**Settings**: title, version, stage letters and colours, column names, gaps, legend texts and a default note for every gate. `Colours` gives chosen values bold coloured text, with a legend entry, e.g. `Lead: Engineer=#1D4ED8, Designer=#0F766E` (several columns: separate with `;`).
+**Settings**: title, version, stage letters and colours, column names, gaps, legend texts and a default note for every gate. `Colours` gives chosen values a coloured cell background, so you can skim who does what, with a legend entry, e.g. `Lead: Engineer=#A5F3FC, Designer=#FDBA74` (several columns: separate with `;`).
 
 ## Layout rules
 

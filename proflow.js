@@ -210,7 +210,7 @@
     const stages = list(S.Stages), colours = list(S.StageColours);
     const stageColour = {};
     stages.forEach((s, i) => (stageColour[s] = colours[i] || "#E5E7EB"));
-    // Colours: "Lead: HWeng=#1D4ED8, HWcad=#0F766E; Owner: Baker=#B45309" -> bold coloured text in that column
+    // Colours: "Lead: Engineer=#A5F3FC, Designer=#FDBA74; Owner: Baker=#E9D5FF" -> coloured cell background in that column
     const valueColour = {};
     for (const part of String(S.Colours || "").split(";")) {
       const m = part.match(/^\s*([^:]+):(.*)$/);
@@ -290,7 +290,7 @@
         }
         const v = it[c] || "";
         const vc = (M.valueColour[c] || {})[v];
-        if (vc) return { lines: wrapCell(v, +S.CellWrap), size: F.cell, bold: true, color: vc };
+        if (vc) return { lines: wrapCell(v, +S.CellWrap), size: F.cell, bold: true, fill: vc };   // coloured background, easy to skim
         return { lines: wrapCell(v, +S.CellWrap), size: F.cell, color: v.startsWith("?") ? C.muted : C.text };
       });
       return { pointer: !!pointer, cells };
@@ -662,7 +662,7 @@
       if (!shown.length) continue;
       items.push({ gap: 18 });
       items.push({ text: col + ":", plain: true });
-      for (const v of shown) items.push({ text: v, fill: "#FFFFFF", line: C.grid, bold: true, color: map[v] });
+      for (const v of shown) items.push({ text: v, fill: map[v], line: C.grid, bold: true });
     }
     let w = 0;
     for (const it of items) { it.ww = it.gap || it.w || Math.ceil(textWidth(it.text, 12, it.bold ? "bold" : "normal", it.italic) + (it.plain ? 2 : 14)); w += it.ww + (it.gap ? 0 : 4); }
