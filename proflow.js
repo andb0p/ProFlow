@@ -132,6 +132,7 @@
     LegendGate: "Gate",
     LegendWait: "Calendar wait",
     LegendPointer: "Pointer (work lives elsewhere)",
+    Colours: "",
   };
 
   const list = (s) => String(s || "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -209,7 +210,20 @@
     const stages = list(S.Stages), colours = list(S.StageColours);
     const stageColour = {};
     stages.forEach((s, i) => (stageColour[s] = colours[i] || "#E5E7EB"));
-    return { model: { S, boxes, byId, columns, stageCols, stages, stageColour }, problems };
+    // Colours: "Lead: HWeng=#1D4ED8, HWcad=#0F766E; Owner: Baker=#B45309" -> bold coloured text in that column
+    const valueColour = {};
+    for (const part of String(S.Colours || "").split(";")) {
+      const m = part.match(/^\s*([^:]+):(.*)$/);
+      if (!m) continue;
+      const col = m[1].trim(), map = (valueColour[col] = {});
+      for (const kv of m[2].split(",")) {
+        const [k, v] = kv.split("=").map((x) => (x || "").trim());
+        if (k && /^#[0-9a-fA-F]{3,8}$/.test(v)) map[k] = v;
+        else if (k) problems.push(`Settings > Colours: "${kv.trim()}" needs the form value=#RRGGBB.`);
+      }
+      if (!columns.includes(col)) problems.push(`Settings > Colours names column "${col}", which is not in Items.`);
+    }
+    return { model: { S, boxes, byId, columns, stageCols, stages, stageColour, valueColour }, problems };
   }
 
   /* ------------------------------------------------------------------ */
@@ -275,6 +289,8 @@
           return { lines: wrap(it[c], +S.NameWrap), size: F.item, chapters };
         }
         const v = it[c] || "";
+        const vc = (M.valueColour[c] || {})[v];
+        if (vc) return { lines: wrapCell(v, +S.CellWrap), size: F.cell, bold: true, color: vc };
         return { lines: wrapCell(v, +S.CellWrap), size: F.cell, color: v.startsWith("?") ? C.muted : C.text };
       });
       return { pointer: !!pointer, cells };
@@ -641,14 +657,21 @@
     items.push({ text: M.S.LegendGate, fill: C.gateFill, line: C.gateLine, lw: 2 });
     if (used.wait) items.push({ text: M.S.LegendWait, fill: C.waitFill, line: C.waitLine });
     if (used.pointer) items.push({ text: M.S.LegendPointer, fill: C.pointerFill, line: C.grid, italic: true, color: C.muted });
+    for (const [col, map] of Object.entries(M.valueColour)) {
+      const shown = Object.keys(map).filter((v) => M.boxes.some((b) => b.items.some((i) => (i[col] || "") === v)));
+      if (!shown.length) continue;
+      items.push({ gap: 18 });
+      items.push({ text: col + ":", plain: true });
+      for (const v of shown) items.push({ text: v, fill: "#FFFFFF", line: C.grid, bold: true, color: map[v] });
+    }
     let w = 0;
-    for (const it of items) { it.ww = it.gap || it.w || Math.ceil(textWidth(it.text, 12, "normal", it.italic) + 14); w += it.ww + (it.gap ? 0 : 4); }
+    for (const it of items) { it.ww = it.gap || it.w || Math.ceil(textWidth(it.text, 12, it.bold ? "bold" : "normal", it.italic) + (it.plain ? 2 : 14)); w += it.ww + (it.gap ? 0 : 4); }
     let x = -w / 2;
     const out = [];
     for (const it of items) {
       if (it.gap) { x += it.gap; continue; }
-      out.push(`<rect x="${x}" y="${y}" width="${it.ww}" height="22" fill="${it.fill}" stroke="${it.line}" stroke-width="${it.lw || 1}"/>`);
-      out.push(txt(x + it.ww / 2, y + 15.5, it.text, { size: 12, italic: it.italic, color: it.color, anchor: "middle" }));
+      if (!it.plain) out.push(`<rect x="${x}" y="${y}" width="${it.ww}" height="22" fill="${it.fill}" stroke="${it.line}" stroke-width="${it.lw || 1}"/>`);
+      out.push(txt(x + it.ww / 2, y + 15.5, it.text, { size: 12, italic: it.italic, bold: it.bold, color: it.color, anchor: "middle" }));
       x += it.ww + 4;
     }
     return { svg: out.join(""), w };
@@ -694,5 +717,5 @@
     return Object.assign(render(model), { problems, model });
   }
 
-  global.ProFlow = { readXlsx, buildModel, render, fromXlsx, version: "0.1.1" };
+  global.ProFlow = { readXlsx, buildModel, render, fromXlsx, version: "0.2.0" };
 })(typeof window !== "undefined" ? window : globalThis);

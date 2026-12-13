@@ -32,6 +32,7 @@ SETTINGS = [
     ("LegendGate", "Gate", "Legend text"),
     ("LegendWait", "Calendar wait", "Legend text (shown only if there is a Wait box)"),
     ("LegendPointer", "Pointer (work lives elsewhere)", "Legend text (shown only if a row has a Pointer)"),
+    ("Colours", "", "Bold coloured text for chosen values, e.g.  Lead: Engineer=#1D4ED8, Designer=#0F766E  (several columns: separate with ;)"),
 ]
 
 BOX_HEAD = ["ID", "Type", "Label", "Row", "Column", "Next", "If no", "Note"]
@@ -123,7 +124,8 @@ TEMPLATE_ITEMS = [
 EX_SETTINGS = [(k, v, d) for k, v, d in SETTINGS]
 EX = dict(Title="Example: seasonal product launch", Version="v1", Stages="1, 2, 3",
           StageColours="#FED7AA, #A7F3D0, #BAE6FD", StageColumns="Draft, Final", ItemColumn="Task",
-          GateNote="Head baker decides", ReworkLabel="No: redo", LegendWait="Waiting time")
+          GateNote="Head baker decides", ReworkLabel="No: redo", LegendWait="Waiting time",
+          Colours="Owner: Baker=#B45309, Head baker=#9A3412, Shop manager=#1D4ED8, Designer=#0F766E")
 EX_SETTINGS = [(k, EX.get(k, v), d) for k, v, d in SETTINGS]
 EX_ITEM_HEAD = ["Box", "Draft", "Final", "Task", "Owner", "Checked by", "Effort", "Chapters", "Pointer"]
 EX_BOXES = [
