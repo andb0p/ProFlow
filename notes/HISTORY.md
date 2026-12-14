@@ -1,6 +1,7 @@
 # ProFlow — history
 Newest first; read the top ~10 lines only. Entries: 1–3 lines, at most 300 characters; link commits or PRs for detail.
 
+- 2026-12-14 — AI_PROMPT.md: ready-to-paste Copilot prompt to convert a screenshot/PDF of a process into Boxes/Items tables, with a worked example; CLAUDE.md rule and tools/check_prompt.py keep it in step with the format.
 - 2026-12-14 — Version 0.4.0: browser editor (box list, box form with arrow pickers, step tables, settings, columns, undo, draft kept in the browser) and Download Excel via a built-in .xlsx writer.
 - 2026-12-14 — 0.3.1: stage letters left out of the legend when no item uses a stage column; side boxes (Column S) share one column instead of stepping left per box.
 - 2026-12-14 — Version 0.3.0; template download named by version; notes onboarded per ai-workspace. Docs + small app change.

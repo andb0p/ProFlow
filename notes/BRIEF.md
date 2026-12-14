@@ -7,6 +7,7 @@ A generic, open-source browser tool that draws process flowcharts (steps with de
 
 ## Status
 - Version 0.4.0 works: build the chart in the browser editor or open/drop an .xlsx; live redraw; download Excel, SVG or PNG. Template and bakery example in the repo.
+- `AI_PROMPT.md` converts an existing process (screenshot/PDF) via Copilot; it must be updated with every format change (rule in `CLAUDE.md`, checked by `tools/check_prompt.py`).
 - Used daily for Anders' own process chart; that file is private and never goes in this repo.
 - Repo is still **private**; GitHub Pages is off (checked 2026-12-14 via the GitHub API). Anders makes it public and turns on Pages himself (Settings → General → Danger Zone → Change visibility; Settings → Pages → Deploy from a branch → main / root). Planned URL: https://andb0p.github.io/proflow/
 

@@ -38,6 +38,10 @@ Undo and redo work for every change (Ctrl+Z, Ctrl+Y). **Hide editor** gives the 
 
 Both ways use the same file: the editor reads and writes exactly the sheets described below.
 
+### From an existing process, with an AI assistant
+
+[`AI_PROMPT.md`](AI_PROMPT.md) is a ready-to-paste prompt for Copilot or another AI assistant. Give it with a screenshot or PDF of a process, and it returns the Boxes and Items tables to paste into the template. The prompt is updated with every format change.
+
 ## The spreadsheet
 
 **Boxes**: one row per box.
@@ -89,7 +93,7 @@ ProFlow applies these rules so that every chart reads the same way:
 
 ## Development
 
-The template and example are created by `python tools/make_files.py`, which needs openpyxl. The setting descriptions written to an exported Settings sheet are in `editor.js` (`SETTING_HELP`); keep them in step with `make_files.py`. The version is set in `proflow.js` (`version`); the template downloads as `ProFlow_Template_<version>.xlsx`, and charts download as `<Title>_<Version>.svg/.png` from the file's Settings. The page itself needs no build: edit and reload.
+The template and example are created by `python tools/make_files.py`, which needs openpyxl. `python3 tools/check_prompt.py` checks that `AI_PROMPT.md` still matches the version, box types and columns; update the prompt with every format change. The setting descriptions written to an exported Settings sheet are in `editor.js` (`SETTING_HELP`); keep them in step with `make_files.py`. The version is set in `proflow.js` (`version`); the template downloads as `ProFlow_Template_<version>.xlsx`, and charts download as `<Title>_<Version>.svg/.png` from the file's Settings. The page itself needs no build: edit and reload.
 
 ## Licence
 
