@@ -311,7 +311,17 @@
     const tableW = widths.reduce((a, b) => a + b, 0);
     const tableH = rows.length ? headH + heights.reduce((a, b) => a + b, 0) : 0;
     const titleW = textWidth(b.label, F.title, "bold");
-    const subLines = b.note ? wrap(b.note, 80) : [];
+    // subtitle wraps to the table's width (at least 380 px), so a long note never leaves a lone word on a line
+    const limit = Math.max(tableW, 380), subLines = [];
+    for (const para of String(b.note || "").split("\n")) {
+      if (!para.trim()) continue;
+      let line = "";
+      for (const w of para.split(/\s+/)) {
+        const tryLine = line ? line + " " + w : w;
+        if (line && textWidth(tryLine, F.sub, "normal", true) > limit) { subLines.push(line); line = w; } else line = tryLine;
+      }
+      if (line) subLines.push(line);
+    }
     const subW = Math.max(0, ...subLines.map((l) => textWidth(l, F.sub, "normal", true)));
     b.table = { cols, widths, rows, heights, headH, tableW, tableH };
     b.subLines = subLines;
