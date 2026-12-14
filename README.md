@@ -61,7 +61,7 @@ ProFlow applies these rules so that every chart reads the same way:
 7. Rework lines (dashed orange) run tight beside the arrow they return along, with the label on the outside.
 8. Rework to a box further up runs in its own lane. One such line is labelled halfway along; when a gate has several, each label sits on the line into its own target and its lane leaves room for it.
 9. Loops (dashed purple) run in tight lanes on the side of their target: left for left and centre boxes, right for right-hand boxes. The lower target gets the inner lane.
-10. With one or two loops on a side, their labels sit at the same height, the inner one facing the chart and the outer one facing away. With more, or with no clear space, each label sits on the line into its own target. A line break typed in Excel is kept; otherwise a label breaks before a bracket.
+10. Loop labels sit where the loop leaves its box, so you read the label and follow the line up. Two loops from one side of a box: the upper label goes above its line, the lower one below. More than two: each label sits on the line into its own target. A line break typed in Excel is kept; otherwise a label breaks before a bracket.
 11. Several lines into the same side of a box are spread apart, so they never meet at one point.
 12. Arrowheads always point into the target.
 13. Only the title and a legend at the top. Everything else is in the boxes, where people look for it.

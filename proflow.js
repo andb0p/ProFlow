@@ -514,26 +514,24 @@
         const start = [side < 0 ? L(e.s) : R(e.s), e.s.y + (k - (group.length - 1) / 2) * 10];
         const tip = e.after ? stemPoint.get(e.t) || [e.t.x, B(e.t) + 10] : [side < 0 ? L(e.t) : R(e.t), entryY(e.t, side)];
         lines.push({ pts: [start, [lane, start[1]], [lane, tip[1]], tip], color: C.loop, dash: true, width: 2 });
-        loopLabels.push({ lane, k, text: e.label, top: tip[1], bottom: start[1], tip });
+        loopLabels.push({ lane, k, s: e.s, text: e.label, top: tip[1], bottom: start[1], tip });
       });
-      const top = Math.max(...loopLabels.map((l) => l.top)), bottom = Math.min(...loopLabels.map((l) => l.bottom));
-      let best = (top + bottom) / 2, bestRoom = -Infinity, found = false;
-      for (let i = 4; i <= 36; i++) {
-        const y = top + ((bottom - top) * i) / 40;
-        if (farLanes.some((f) => f.side === side && y > f.y1 - 30 && y < f.y2 + 30)) continue;
-        const near = M.boxes.filter((b) => Math.abs(b.y - y) < b.h / 2 + 28);
-        const room = near.length ? (side < 0 ? Math.min(...near.map(L)) : -Math.max(...near.map(R))) : 1e9;
-        if (room > bestRoom) { bestRoom = room; best = y; found = true; }
-      }
-      for (const l of loopLabels) {
-        const parts = loopLines(l.text);
-        const inner = l.k === 0;   // inner label faces the chart, outer label faces away, same height
-        if (loopLabels.length <= 2 && found)
-          parts.forEach((p, i) => labels.push({ x: l.lane + (inner ? -side : side) * 5, y: best + i * 12, text: p,
-            anchor: (inner ? -side : side) > 0 ? "start" : "end", size: 10, bold: true, color: C.loop }));
-        else   // three or more loops on one side, or no clear height: each label sits on the line into its own target
-          parts.forEach((p, i) => labels.push({ x: l.lane - side * 6, y: l.tip[1] - 5 - (parts.length - 1 - i) * 12, text: p,
-            anchor: side < 0 ? "start" : "end", size: 10, bold: true, color: C.loop }));
+      // labels sit at the source, on the line where each loop leaves its box: read the label, then follow the line up.
+      // Two loops from one box side: the upper label above its line, the lower one below. More: each on its own entry line.
+      const bySource = new Map();
+      for (const l of loopLabels) (bySource.get(l.s) || bySource.set(l.s, []).get(l.s)).push(l);
+      for (const ls of bySource.values()) {
+        ls.sort((a, b) => a.bottom - b.bottom);
+        ls.forEach((l, j) => {
+          const parts = loopLines(l.text);
+          if (ls.length <= 2) {
+            const x = (side < 0 ? L(l.s) : R(l.s)) + side * 10;
+            const y0 = j === 0 ? l.bottom - 6 - (parts.length - 1) * 12 : l.bottom + 15;
+            parts.forEach((p, i) => labels.push({ x, y: y0 + i * 12, text: p, anchor: side < 0 ? "end" : "start", size: 10, bold: true, color: C.loop }));
+          } else
+            parts.forEach((p, i) => labels.push({ x: l.lane - side * 6, y: l.tip[1] - 5 - (parts.length - 1 - i) * 12, text: p,
+              anchor: side < 0 ? "start" : "end", size: 10, bold: true, color: C.loop }));
+        });
       }
     }
     return { lines, labels };
