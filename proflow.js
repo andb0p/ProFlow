@@ -312,17 +312,22 @@
     const tableH = rows.length ? headH + heights.reduce((a, b) => a + b, 0) : 0;
     const titleW = textWidth(b.label, F.title, "bold");
     // subtitle wraps to the table's width (at least 380 px), so a long note never leaves a lone word on a line
-    const limit = Math.max(tableW, 380), subLines = [];
-    for (const para of String(b.note || "").split("\n")) {
+    // subtitle wraps to the table's width (at least 380 px). A note line starting with "- " or "• " is a bullet with a hanging indent.
+    const limit = Math.max(tableW, 380), subLines = [], IND = 12;
+    for (let para of String(b.note || "").split("\n")) {
       if (!para.trim()) continue;
-      let line = "";
+      const bullet = /^\s*[-•]\s+/.test(para);
+      if (bullet) para = para.replace(/^\s*[-•]\s+/, "");
+      const room = limit - (bullet ? IND : 0);
+      let line = "", first = true;
+      const push = (s) => { subLines.push({ text: s, indent: bullet ? IND : 0, dot: bullet && first }); first = false; };
       for (const w of para.split(/\s+/)) {
         const tryLine = line ? line + " " + w : w;
-        if (line && textWidth(tryLine, F.sub, "normal", true) > limit) { subLines.push(line); line = w; } else line = tryLine;
+        if (line && textWidth(tryLine, F.sub, "normal", true) > room) { push(line); line = w; } else line = tryLine;
       }
-      if (line) subLines.push(line);
+      if (line) push(line);
     }
-    const subW = Math.max(0, ...subLines.map((l) => textWidth(l, F.sub, "normal", true)));
+    const subW = Math.max(0, ...subLines.map((l) => l.indent + textWidth(l.text, F.sub, "normal", true)));
     b.table = { cols, widths, rows, heights, headH, tableW, tableH };
     b.subLines = subLines;
     b.w = Math.ceil(Math.max(tableW, titleW, subW) + 2 * PAD);
@@ -636,7 +641,11 @@
     out.push(`<rect x="${x0}" y="${y0}" width="${b.w}" height="${b.h}" rx="10" fill="${C.stepFill}" stroke="${C.stepLine}" stroke-width="1.4"/>`);
     let y = y0 + PAD + F.title;
     out.push(txt(x0 + PAD, y, b.label, { size: F.title, bold: true }));
-    for (const l of b.subLines) { y += LH(F.sub); out.push(txt(x0 + PAD, y, l, { size: F.sub, italic: true, color: C.stepLine })); }
+    for (const l of b.subLines) {
+      y += LH(F.sub);
+      if (l.dot) out.push(txt(x0 + PAD, y, "•", { size: F.sub, color: C.stepLine }));
+      out.push(txt(x0 + PAD + l.indent, y, l.text, { size: F.sub, italic: true, color: C.stepLine }));
+    }
     const tb = b.table;
     if (!tb.rows.length) return out.join("");
     let ty = y0 + PAD + LH(F.title) + b.subLines.length * LH(F.sub) + 10;

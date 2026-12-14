@@ -51,7 +51,7 @@ HELP = [
     ("", "An arrow to an earlier row is drawn as a loop in a lane on the left (dashed purple), e.g. from the End box back to a step."),
     ("", "after:ID makes a loop enter the line just below that box, before it splits, e.g.  after:G1 [Next candidate]"),
     ("  If no", "Rework arrows from a gate (dashed orange), same syntax as Next. Default label: No: rework."),
-    ("  Note", "Step: italic line under the title. Gate: small line under the question. Wait: second line, e.g. 12 weeks. End: small line under the label. Other: italic lines under the label."),
+    ("  Note", "Step: italic line(s) under the title; start a line with - to make it a bullet. Gate: small line under the question. Wait: second line, e.g. 12 weeks. End: small line under the label. Other: italic lines under the label."),
     ("Items", "Rows in a step's table. Columns are shown in the order of this sheet, except Box, Chapters and Pointer."),
     ("  Box", "ID of the Step box the row belongs to. Rows appear in sheet order."),
     ("  Stage columns", "Columns named in Settings > StageColumns hold one stage letter and are drawn as coloured cells."),
