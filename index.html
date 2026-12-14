@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Nothing is loaded from other sites and nothing is sent anywhere: the page may only use its own files. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>ProFlow - process flowcharts from Excel</title>
+<title>ProFlow - process flowcharts in the browser</title>
 <style>
-  :root { --ink:#0F172A; --muted:#64748B; --line:#CBD5E1; --bg:#F8FAFC; --accent:#A16207; }
+  :root { --ink:#0F172A; --muted:#64748B; --line:#CBD5E1; --bg:#F8FAFC; --accent:#A16207; --sel:#2563EB; }
   * { box-sizing: border-box; }
-  body { margin:0; font-family: Arial, Helvetica, sans-serif; color:var(--ink); background:#fff; }
+  html, body { height:100%; }
+  body { margin:0; font-family: Arial, Helvetica, sans-serif; color:var(--ink); background:#fff; display:flex; flex-direction:column; }
   header { padding:14px 20px 10px; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; }
   header h1 { font-size:20px; margin:0; letter-spacing:.2px; }
   header h1 span { color:var(--accent); }
@@ -19,37 +20,116 @@
   button.primary, .btn.primary { background:#FEF3C7; border-color:var(--accent); }
   button:disabled { opacity:.45; cursor:default; }
   .sep { width:1px; height:22px; background:var(--line); margin:0 4px; }
+  main { flex:1; display:flex; min-height:0; }
+  #pane { flex:1; min-width:0; overflow:auto; }
   #problems { display:none; margin:12px 20px 0; padding:10px 14px; border:1px solid #F59E0B; background:#FFFBEB; border-radius:8px; font-size:13px; }
   #problems ul { margin:6px 0 0 18px; padding:0; }
-  #view { padding:16px 20px 40px; overflow:auto; }
-  #view.fit svg { width:100%; height:auto; }
+  #view { padding:16px 20px 40px; }
+  #view.fit svg { max-width:100%; height:auto; }
+  #view g[data-box] { cursor:pointer; }
+  #view g.sel > :first-child { stroke:var(--sel); stroke-width:3px; }
   #empty { margin:40px auto; max-width:560px; text-align:center; color:var(--muted); border:2px dashed var(--line); border-radius:12px; padding:36px 24px; font-size:14px; line-height:1.5; }
-  body.drag #empty, body.drag #view { outline:3px dashed var(--accent); outline-offset:-8px; }
+  body.drag #pane { outline:3px dashed var(--accent); outline-offset:-8px; }
   footer { color:var(--muted); font-size:12px; padding:0 20px 20px; }
   input[type=file] { display:none; }
+
+  /* editor panel */
+  #editor { width:540px; min-width:320px; max-width:75vw; resize:horizontal; overflow:auto; border-right:1px solid var(--line); background:#fff; font-size:13px; }
+  body.noedit #editor { display:none; }
+  #editor button { padding:5px 10px; }
+  #editor button.small { padding:3px 8px; font-size:12px; }
+  #editor button.x { color:#B91C1C; }
+  #editor button.danger { color:#B91C1C; border-color:#FCA5A5; }
+  #editor button.link { border:0; background:none; text-decoration:underline; padding:0; color:inherit; }
+  #editor h3 { font-size:13px; margin:16px 14px 6px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); }
+  #editor input, #editor select, #editor textarea { font:inherit; font-size:13px; padding:5px 7px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); min-width:0; }
+  #editor textarea { width:100%; resize:vertical; }
+  #editor input:focus, #editor select:focus, #editor textarea:focus { outline:2px solid #FDE68A; border-color:var(--accent); }
+  .muted { color:var(--muted); }
+  .pad { margin:6px 14px; }
+  .grow { flex:1; }
+  .ed-empty { padding:30px 20px; text-align:center; color:var(--muted); line-height:1.5; }
+  .ed-tabs { display:flex; gap:6px; align-items:center; padding:10px 14px; border-bottom:1px solid var(--line); position:sticky; top:0; background:#fff; z-index:2; }
+  .ed-tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .ed-status { font-size:11.5px; color:var(--muted); padding:6px 14px 0; }
+  .ed-status.dirty { color:#B45309; }
+  .ed-msg { margin:8px 14px 0; padding:8px 10px; background:#FEF2F2; border:1px solid #FCA5A5; border-radius:6px; }
+  .ed-add { display:flex; flex-wrap:wrap; gap:5px; align-items:center; padding:10px 14px; }
+  .ed-list { margin:0 14px; max-height:34vh; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  .ed-list table { width:100%; border-collapse:collapse; }
+  .ed-list th { position:sticky; top:0; background:var(--bg); text-align:left; font-size:11px; color:var(--muted); font-weight:normal; padding:5px 8px; border-bottom:1px solid var(--line); }
+  .ed-list td { padding:5px 8px; border-bottom:1px solid #EEF2F6; white-space:nowrap; }
+  .ed-list td:last-child { white-space:normal; width:100%; }
+  .ed-list tr { cursor:pointer; }
+  .ed-list tr:hover td { background:#F1F5F9; }
+  .ed-list tr.sel td { background:#DBEAFE; }
+  .badge { display:inline-block; font-size:11px; padding:1px 6px; border-radius:9px; background:#F8FAFC; border:1px solid #94A3B8; }
+  .t-gate .badge, button.t-gate { background:#FEF3C7; border-color:#A16207; }
+  .t-wait .badge, button.t-wait { background:#F3E8FF; border-color:#7C3AED; border-style:dashed; }
+  .t-start .badge, button.t-start { background:#E2E8F0; }
+  .t-end .badge, button.t-end { background:#DCFCE7; border-color:#166534; }
+  .t-other .badge, button.t-other { background:#F1F5F9; border-style:dashed; }
+  .ed-detail { margin:12px 14px 20px; border:1px solid var(--line); border-left:4px solid #475569; border-radius:8px; padding:10px 12px; }
+  .ed-detail.t-gate { border-left-color:#A16207; } .ed-detail.t-wait { border-left-color:#7C3AED; } .ed-detail.t-end { border-left-color:#166534; }
+  .ed-head { display:flex; gap:6px; align-items:center; margin-bottom:6px; }
+  .ed-row { display:flex; flex-wrap:wrap; gap:8px; }
+  .ed-row .ed-field { flex:1 1 90px; }
+  .ed-row input.id { width:100%; } .ed-row input.num { width:100%; } .ed-row select { width:100%; }
+  .ed-field { display:block; margin:8px 0; }
+  .ed-field .lbl { display:block; font-weight:bold; font-size:12px; margin-bottom:3px; }
+  .ed-field .lbl small { font-weight:normal; color:var(--muted); margin-left:6px; }
+  .ed-field > input { width:100%; }
+  .ed-links { display:flex; flex-direction:column; gap:5px; align-items:flex-start; }
+  .ed-link { display:flex; gap:5px; align-items:center; width:100%; }
+  .ed-link select { flex:1 1 50%; } .ed-link input:not([type=checkbox]) { flex:1 1 40%; }
+  .ed-link .arrow { color:var(--muted); }
+  .ed-link .after { font-size:11px; color:var(--muted); white-space:nowrap; display:flex; gap:3px; align-items:center; }
+  .ed-items { overflow-x:auto; border:1px solid var(--line); border-radius:6px; margin-bottom:6px; }
+  .ed-items table { border-collapse:collapse; }
+  .ed-items th { background:#E2E8F0; font-size:11px; text-align:left; padding:4px 5px; white-space:nowrap; }
+  .ed-items td { padding:3px; border-top:1px solid #EEF2F6; }
+  .ed-items input { width:110px; } .ed-items input.name { width:190px; } .ed-items input.chap { width:170px; }
+  .ed-items select.stage { width:52px; }
+  .ed-items td.acts { white-space:nowrap; }
+  .ed-settings { padding:0 14px; }
+  .ed-cols { padding:0 14px 20px; display:flex; flex-direction:column; gap:5px; align-items:flex-start; }
+  .warn { color:#B45309; }
+  @media (max-width: 860px) {
+    main { flex-direction:column; }
+    #editor { width:auto; max-width:none; resize:vertical; height:55vh; border-right:0; border-bottom:1px solid var(--line); }
+  }
 </style>
 </head>
 <body>
 <header>
   <h1>Pro<span>Flow</span></h1>
-  <p>Process flowcharts from an Excel file. Everything runs in your browser - the file is never uploaded.</p>
+  <p>Process flowcharts, built on this page or from an Excel file. Everything runs in your browser - nothing is uploaded.</p>
 </header>
 <div class="bar">
-  <label class="btn primary" for="file">Open Excel file</label>
+  <button id="new" class="primary">New chart</button>
+  <label class="btn" for="file">Open Excel file</label>
   <input id="file" type="file" accept=".xlsx">
   <button id="example">Load example</button>
   <a class="btn" id="template" href="template/ProFlow_Template.xlsx" download>Download template</a>
   <span class="sep"></span>
+  <button id="xlsx" disabled title="Save the chart as an Excel file you can open here again">Download Excel</button>
   <button id="svg" disabled>Download SVG</button>
   <button id="png" disabled>Download PNG</button>
   <span class="sep"></span>
   <button id="zoom" disabled>Actual size</button>
   <button id="reload" disabled title="Read the same file again after saving it in Excel">Reload file</button>
+  <button id="toggle" title="Show or hide the editor">Hide editor</button>
 </div>
-<div id="problems"></div>
-<div id="view" class="fit"><div id="empty">Open or drop an <b>.xlsx</b> file made from the ProFlow template,<br>or try the example.</div></div>
-<footer>ProFlow is open source (MIT). No data leaves this page: there are no external scripts, fonts or requests.</footer>
+<main>
+  <aside id="editor"></aside>
+  <section id="pane">
+    <div id="problems"></div>
+    <div id="view" class="fit"><div id="empty">Start a <b>new chart</b>, open or drop an <b>.xlsx</b> file made from the ProFlow template,<br>or try the example.</div></div>
+    <footer>ProFlow is open source (MIT). No data leaves this page: there are no external scripts, fonts or requests. Your draft is kept only in this browser.</footer>
+  </section>
+</main>
 <script src="proflow.js"></script>
+<script src="editor.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

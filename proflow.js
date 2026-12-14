@@ -5,6 +5,7 @@
  *
  * Sections:
  *   1. Reading .xlsx files (zip + XML, using the browser's own decompression)
+ *  1b. Writing .xlsx files (for the editor's Excel download)
  *   2. Turning the sheets into a model (settings, boxes, items, edges)
  *   3. Measuring and sizing boxes
  *   4. Layout (rows, columns, one fixed vertical gap)
@@ -108,6 +109,116 @@
       out[sh.getAttribute("name")] = Array.from(rows, (x) => x || []);
     }
     return out;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 1b. Writing .xlsx (stored zip + SpreadsheetML, no libraries)         */
+  /* ------------------------------------------------------------------ */
+
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(u8) {
+    let c = 0xffffffff;
+    for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  /** [{name, text}] -> zip bytes. Entries are stored uncompressed: simple, and Excel and LibreOffice open it. */
+  function zipStore(files) {
+    const enc = new TextEncoder();
+    const chunks = [], central = [];
+    let offset = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+      lh.setUint16(8, 0, true); lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true);   // 1980-01-01
+      lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true);
+      lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+      ch.setUint16(10, 0, true); ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true);
+      ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+      chunks.push(new Uint8Array(lh.buffer), name, data);
+      central.push(new Uint8Array(ch.buffer), name);
+      offset += 30 + name.length + data.length;
+    }
+    const cdSize = central.reduce((a, c) => a + c.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+    const all = chunks.concat(central, [new Uint8Array(end.buffer)]);
+    const out = new Uint8Array(offset + cdSize + 22);
+    let p = 0;
+    for (const c of all) { out.set(c, p); p += c.length; }
+    return out;
+  }
+
+  const xesc = (s) => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const colName = (i) => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+
+  // cell styles: 0 plain, 1 body (wrap, top), 2 yellow header, 3 grey header, 4 bold key, 5 big title
+  const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><name val="Arial"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFBEB"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+
+  function sheetXml(sh, selected) {
+    const rows = sh.rows.map((r, ri) => {
+      const cells = [];
+      (r || []).forEach((v, ci) => {
+        if (v === "" || v == null) return;
+        const ref = colName(ci) + (ri + 1);
+        let s = 1;
+        if (sh.kind === "help") s = ri === 0 && ci === 0 ? 5 : ci === 0 ? 4 : 1;
+        else if (ri === 0) s = sh.kind === "grey" ? 3 : 2;
+        if (typeof v === "number" && isFinite(v)) cells.push(`<c r="${ref}" s="${s}"><v>${v}</v></c>`);
+        else cells.push(`<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xesc(v)}</t></is></c>`);
+      });
+      return `<row r="${ri + 1}">${cells.join("")}</row>`;
+    });
+    const pane = sh.kind !== "help" && sh.rows.length > 1
+      ? `<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/>` : "";
+    const cols = (sh.widths || []).length
+      ? `<cols>${sh.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>` : "";
+    const dv = (sh.lists || []).length
+      ? `<dataValidations count="${sh.lists.length}">${sh.lists.map((l) => `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${l.range}"><formula1>"${xesc(l.values.join(","))}"</formula1></dataValidation>`).join("")}</dataValidations>` : "";
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"${selected ? ' tabSelected="1"' : ""}>${pane}</sheetView></sheetViews>${cols}<sheetData>${rows.join("")}</sheetData>${dv}</worksheet>`;
+  }
+
+  /**
+   * Writes an .xlsx file. sheets: [{ name, rows: [[cell, ...], ...], kind: "edit" | "grey" | "help", widths: [chars], lists: [{range, values}] }]
+   * Numbers are written as numbers, everything else as text. Returns a Blob.
+   */
+  function writeXlsx(sheets, active) {
+    active = Math.max(0, Math.min(sheets.length - 1, active || 0));
+    const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+    const rns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    const files = [
+      { name: "[Content_Types].xml", text: head + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>` },
+      { name: "_rels/.rels", text: head + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rns}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+      { name: "xl/workbook.xml", text: head + `<workbook ${ns} xmlns:r="${rns}"><bookViews><workbookView activeTab="${active}"/></bookViews><sheets>${sheets.map((s, i) => `<sheet name="${xesc(String(s.name).replace(/[\[\]:*?\/\\]/g, "").slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>` },
+      { name: "xl/_rels/workbook.xml.rels", text: head + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="${rns}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="${rns}/styles" Target="styles.xml"/></Relationships>` },
+      { name: "xl/styles.xml", text: STYLES },
+      ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, text: sheetXml(s, i === active) })),
+    ];
+    return new Blob([zipStore(files)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   }
 
   /* ------------------------------------------------------------------ */
@@ -785,7 +896,7 @@
       txt(0, -headH + 16, title, { size: 18, anchor: "middle" }),
       leg.svg,
       ...lines.map(drawLine),
-      ...M.boxes.map((b) => drawBox(b, M)),
+      ...M.boxes.map((b) => `<g data-box="${esc(b.id)}">${drawBox(b, M)}</g>`),   // data-box: the editor selects a box when it is clicked
       ...labels.map((t) => txt(t.x, t.y, t.text, { size: t.size, bold: t.bold, color: t.color || C.text, anchor: t.anchor })),
       `</svg>`,
     ];
@@ -798,5 +909,5 @@
     return Object.assign(render(model), { problems, model });
   }
 
-  global.ProFlow = { readXlsx, buildModel, render, fromXlsx, version: "0.3.1" };
+  global.ProFlow = { readXlsx, writeXlsx, buildModel, render, fromXlsx, parseLinks, DEFAULTS, version: "0.4.0" };
 })(typeof window !== "undefined" ? window : globalThis);
