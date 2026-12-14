@@ -397,13 +397,17 @@
     // Side boxes (Column S): left of the whole flow, level with a box in their row
     const flowL = Math.min(...placed.map(L));
     const sideLabels = M.boxes.flatMap((b) => b.next.filter((l) => b.col === "S" || (M.byId[l.to] || {}).col === "S").map((l) => l.label || ""));
-    let sx = flowL - Math.max(44, ...sideLabels.map((s) => textWidth(s, 9) + 30));
+    // one shared side column: right edges line up; a box only steps further left when it would overlap another side box
+    const sx = flowL - Math.max(44, ...sideLabels.map((s) => textWidth(s, 9) + 30));
+    const sides = [];
     for (const b of M.boxes.filter((b) => b.col === "S")) {
       const mates = placed.filter((p) => p.row === b.row);
       const mate = mates.find((p) => p.col === "L") || mates[0];
-      b.x = sx - b.w / 2;
       b.y = mate ? mate.y : Math.max(0, ...placed.filter((p) => p.row < b.row).map(B)) + gap + b.h / 2;
-      sx = L(b) - 30;
+      let right = sx;
+      for (const p of sides) if (T(p) < b.y + b.h / 2 + 6 && B(p) > b.y - b.h / 2 - 6) right = Math.min(right, L(p) - 30);
+      b.x = right - b.w / 2;
+      sides.push(b);
     }
   }
 
