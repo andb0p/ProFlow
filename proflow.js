@@ -133,6 +133,7 @@
     LegendWait: "Calendar wait",
     LegendPointer: "Pointer (work lives elsewhere)",
     Colours: "",
+    SideLane: "",
   };
 
   const list = (s) => String(s || "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -695,6 +696,17 @@
       minX = Math.min(minX, a); maxX = Math.max(maxX, a + w);
     }
     const maxY = Math.max(...M.boxes.map(B));
+    // SideLane "Name | text": text turned to read top to bottom (glyphs face right of the baseline); a grey lane down the right side, for work that can come up at any step and lives elsewhere
+    let side = "";
+    if (String(M.S.SideLane || "").trim()) {
+      const [name, note] = String(M.S.SideLane).split("|").map((s) => s.trim());
+      const x = maxX + 24, w = note ? 46 : 30, y0 = Math.min(...M.boxes.map(T)), h = maxY - y0, cx = x + w / 2, cy = y0 + h / 2;
+      const tx = (dx, s, o) => `<text transform="translate(${cx + dx},${cy}) rotate(90)" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="${o.size}"${o.bold ? ' font-weight="bold"' : ""}${o.italic ? ' font-style="italic"' : ""} fill="${o.color}">${esc(s)}</text>`;
+      side = `<rect x="${x}" y="${y0}" width="${w}" height="${h}" rx="10" fill="${C.pointerFill}" stroke="${C.grid}" stroke-width="1.2" stroke-dasharray="5 3"/>` +
+        (note ? tx(4, name, { size: 13, bold: true, color: C.chapter }) + tx(-12, note, { size: 11, italic: true, color: C.chapter })
+              : tx(-5, name, { size: 13, bold: true, color: C.chapter }));
+      maxX = x + w;
+    }
     const m = 24;
     const vx = minX - m, vy = -headH - m, W = maxX - minX + 2 * m, H = maxY + headH + 2 * m;
     const marker = (id, col) => `<marker id="${id}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="${col}"/></marker>`;
@@ -704,6 +716,7 @@
       `<rect x="${vx}" y="${vy}" width="${W}" height="${H}" fill="#FFFFFF"/>`,
       txt(0, -headH + 16, title, { size: 18, anchor: "middle" }),
       leg.svg,
+      side,
       ...lines.map(drawLine),
       ...M.boxes.map((b) => drawBox(b, M)),
       ...labels.map((t) => txt(t.x, t.y, t.text, { size: t.size, bold: t.bold, color: t.color || C.text, anchor: t.anchor })),

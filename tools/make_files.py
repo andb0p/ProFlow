@@ -33,6 +33,7 @@ SETTINGS = [
     ("LegendWait", "Calendar wait", "Legend text (shown only if there is a Wait box)"),
     ("LegendPointer", "Pointer (work lives elsewhere)", "Legend text (shown only if a row has a Pointer)"),
     ("Colours", "", "Coloured cell background for chosen values, e.g.  Lead: Engineer=#A5F3FC, Designer=#FDBA74  (several columns: separate with ;)"),
+    ("SideLane", "", "Optional grey lane down the right side, for things that can come up at any step, e.g.  Supplier | Late parts: tell purchasing"),
 ]
 
 BOX_HEAD = ["ID", "Type", "Label", "Row", "Column", "Next", "If no", "Note"]
