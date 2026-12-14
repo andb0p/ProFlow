@@ -1,0 +1,12 @@
+# ProFlow — history
+Newest first; read the top ~10 lines only. Entries: 1–3 lines, at most 300 characters; link commits or PRs for detail.
+
+- 2026-12-14 — Version 0.3.0; template download named by version; notes onboarded per ai-workspace. Docs + small app change.
+- 2026-12-14 — Note lines starting with `- ` become bullets; Step subtitles wrap to the table width (932f8f7, c45c72b).
+- 2026-12-14 — Other box type and side column S, grey dashed links; tried and dropped a SideLane setting (49563fd, bc47e2a).
+- 2026-12-14 — Loop labels sit at the source box; End boxes show their Note as a small line (51463f4, 776d953).
+- 2026-12-13 — Colours setting fills table cells by value, with legend entries (3c7ec40, 1cd9fa1).
+- 2026-12-12 — One split rule, loops on their target's side, no label collisions, after a stress test (63d5635).
+- 2026-12-12 — ProFlow 0.1: Excel → flowchart in the browser; bakery example; history squashed so no company content remains (1390f0e).
+
+Keep about 10 entries. Move older or full-detail entries to a dated archive in `notes/archive/`, linked here; do not read it routinely.

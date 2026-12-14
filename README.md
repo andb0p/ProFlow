@@ -74,7 +74,7 @@ ProFlow applies these rules so that every chart reads the same way:
 
 ## Development
 
-The template and example are created by `python tools/make_files.py`, which needs openpyxl. The page itself needs no build: edit and reload.
+The template and example are created by `python tools/make_files.py`, which needs openpyxl. The version is set in `proflow.js` (`version`); the template downloads as `ProFlow_Template_<version>.xlsx`, and charts download as `<Title>_<Version>.svg/.png` from the file's Settings. The page itself needs no build: edit and reload.
 
 ## Licence
 

@@ -84,4 +84,6 @@
   ["dragenter", "dragover"].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); document.body.classList.add("drag"); }));
   ["dragleave", "drop"].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); document.body.classList.remove("drag"); }));
   document.addEventListener("drop", (e) => { const f = e.dataTransfer.files[0]; if (f) open(f); });
+  // downloads carry the version: the template as ProFlow_Template_<version>.xlsx
+  $("template").setAttribute("download", "ProFlow_Template_" + ProFlow.version + ".xlsx");
 })();

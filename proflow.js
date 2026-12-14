@@ -790,5 +790,5 @@
     return Object.assign(render(model), { problems, model });
   }
 
-  global.ProFlow = { readXlsx, buildModel, render, fromXlsx, version: "0.2.0" };
+  global.ProFlow = { readXlsx, buildModel, render, fromXlsx, version: "0.3.0" };
 })(typeof window !== "undefined" ? window : globalThis);
