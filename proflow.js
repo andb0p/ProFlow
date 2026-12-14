@@ -725,8 +725,10 @@
 
   function legend(M, y, used) {
     const items = [];
-    for (const s of M.stages) items.push({ w: 22, fill: M.stageColour[s], line: "#94A3B8", text: s, bold: false });
-    items.push({ gap: 18 });
+    if (used.stages) {
+      for (const s of M.stages) items.push({ w: 22, fill: M.stageColour[s], line: "#94A3B8", text: s, bold: false });
+      items.push({ gap: 18 });
+    }
     items.push({ text: M.S.LegendGate, fill: C.gateFill, line: C.gateLine, lw: 2 });
     if (used.wait) items.push({ text: M.S.LegendWait, fill: C.waitFill, line: C.waitLine });
     if (used.pointer) items.push({ text: M.S.LegendPointer, fill: C.pointerFill, line: C.grid, italic: true, color: C.muted });
@@ -755,7 +757,9 @@
     for (const b of M.boxes) sizeBox(b, M);
     layout(M);
     const { lines, labels } = route(M);
-    const used = { wait: M.boxes.some((b) => b.type === "Wait"), pointer: M.boxes.some((b) => b.items.some((i) => (i[M.S.PointerColumn] || "").trim())) };
+    const used = { wait: M.boxes.some((b) => b.type === "Wait"), pointer: M.boxes.some((b) => b.items.some((i) => (i[M.S.PointerColumn] || "").trim())),
+      // stage legend only when the Items sheet really uses a stage column
+      stages: M.boxes.some((b) => b.items.some((i) => M.stageCols.some((c) => (i[c] || "").trim()))) };
     const title = M.S.Title + (M.S.Version ? " " + M.S.Version : "");
     const headH = 80;
     const leg = legend(M, -headH + 34, used);
@@ -790,5 +794,5 @@
     return Object.assign(render(model), { problems, model });
   }
 
-  global.ProFlow = { readXlsx, buildModel, render, fromXlsx, version: "0.3.0" };
+  global.ProFlow = { readXlsx, buildModel, render, fromXlsx, version: "0.3.1" };
 })(typeof window !== "undefined" ? window : globalThis);

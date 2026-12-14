@@ -6,7 +6,7 @@ Owner: [andb0p](https://github.com/andb0p) | Repository: [andb0p/proflow](https:
 A generic, open-source browser tool that draws process flowcharts (steps with deliverable tables, gates, waits, loops) from an Excel file. Public and free of company content, so it is easy to get approved for use at work.
 
 ## Status
-- Version 0.3.0 works: open or drop an .xlsx, draw, download SVG/PNG. Template and bakery example in the repo.
+- Version 0.3.1 works: open or drop an .xlsx, draw, download SVG/PNG. Template and bakery example in the repo.
 - Used daily for Anders' own process chart; that file is private and never goes in this repo.
 - Repo is still **private**; GitHub Pages is off (checked 2026-12-14 via the GitHub API). Anders makes it public and turns on Pages himself (Settings → General → Danger Zone → Change visibility; Settings → Pages → Deploy from a branch → main / root). Planned URL: https://andb0p.github.io/proflow/
 
