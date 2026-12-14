@@ -33,7 +33,6 @@ SETTINGS = [
     ("LegendWait", "Calendar wait", "Legend text (shown only if there is a Wait box)"),
     ("LegendPointer", "Pointer (work lives elsewhere)", "Legend text (shown only if a row has a Pointer)"),
     ("Colours", "", "Coloured cell background for chosen values, e.g.  Lead: Engineer=#A5F3FC, Designer=#FDBA74  (several columns: separate with ;)"),
-    ("SideLane", "", "Optional grey lane down the right side, for things that can come up at any step, e.g.  Supplier | Late parts: tell purchasing"),
 ]
 
 BOX_HEAD = ["ID", "Type", "Label", "Row", "Column", "Next", "If no", "Note"]
@@ -44,15 +43,15 @@ HELP = [
     ("", "Fill in the yellow-headed sheets, save, and open the file at the ProFlow page. Nothing is uploaded: the page reads the file in your browser."),
     ("Boxes", "One row per box in the chart."),
     ("  ID", "Short unique name used in Next and If no, e.g. P1, G1."),
-    ("  Type", "Start (oval), Step (box with a table), Gate (decision), Wait (calendar time, dashed), End."),
+    ("  Type", "Start (oval), Step (box with a table), Gate (decision), Wait (calendar time, dashed), End, Other (work in another process: grey dashed box, use with Column S)."),
     ("  Label", "Text in the box. For steps, write your own numbering if you want it (1, 2a, 2b...)."),
     ("  Row", "Rows are drawn top to bottom with one fixed gap. Boxes with the same Row are top-aligned."),
-    ("  Column", "C = centre line (default). L / R = left or right of the centre line. Two boxes in one row (L and R) sit side by side with a narrow seam on the centre line. An L or R box alone in its row lines up under the last box in that column."),
+    ("  Column", "C = centre line (default). L / R = left or right of the centre line. Two boxes in one row (L and R) sit side by side with a narrow seam on the centre line. An L or R box alone in its row lines up under the last box in that column. S = side box, left of the whole flow, level with its row; links to and from it are grey dashed."),
     ("  Next", "Where the arrow goes: ID or ID [label]. Several: separate with ; e.g.  P3 [Yes]; P4 [Yes: start right away]"),
     ("", "An arrow to an earlier row is drawn as a loop in a lane on the left (dashed purple), e.g. from the End box back to a step."),
     ("", "after:ID makes a loop enter the line just below that box, before it splits, e.g.  after:G1 [Next candidate]"),
     ("  If no", "Rework arrows from a gate (dashed orange), same syntax as Next. Default label: No: rework."),
-    ("  Note", "Step: italic line under the title. Gate: small line under the question. Wait: second line, e.g. 12 weeks. End: small line under the label."),
+    ("  Note", "Step: italic line under the title. Gate: small line under the question. Wait: second line, e.g. 12 weeks. End: small line under the label. Other: italic lines under the label."),
     ("Items", "Rows in a step's table. Columns are shown in the order of this sheet, except Box, Chapters and Pointer."),
     ("  Box", "ID of the Step box the row belongs to. Rows appear in sheet order."),
     ("  Stage columns", "Columns named in Settings > StageColumns hold one stage letter and are drawn as coloured cells."),
@@ -97,7 +96,7 @@ def book(path, settings, boxes, items, item_head=None):
     h.column_dimensions["B"].width = 110
     sheet(wb, "Settings", ["Key", "Value", "What it does"], settings, [16, 44, 80])
     bx = sheet(wb, "Boxes", BOX_HEAD, boxes, [8, 8, 46, 6, 8, 40, 22, 34])
-    dv1 = DataValidation(type="list", formula1='"Start,Step,Gate,Wait,End"', allow_blank=True)
+    dv1 = DataValidation(type="list", formula1='"Start,Step,Gate,Wait,End,Other"', allow_blank=True)
     dv2 = DataValidation(type="list", formula1='"C,L,R"', allow_blank=True)
     bx.add_data_validation(dv1)
     bx.add_data_validation(dv2)

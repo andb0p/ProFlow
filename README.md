@@ -30,13 +30,13 @@ You describe the process in a spreadsheet: steps, gates, waits, and the delivera
 | Column | Meaning |
 |---|---|
 | ID | Short unique name, used in Next and If no |
-| Type | Start, Step, Gate, Wait or End |
+| Type | Start, Step, Gate, Wait, End or Other (work in another process) |
 | Label | Text in the box (write your own numbering, e.g. 2a, 2b) |
 | Row | Rows are drawn top to bottom |
-| Column | C (centre line), L or R (left or right of it) |
+| Column | C (centre line), L or R (left or right of it), or S (side box, left of the whole flow) |
 | Next | Arrows out: `P3 [Yes]; P4 [Yes: start right away]` |
 | If no | Rework arrows from a gate, same syntax |
-| Note | Step subtitle, gate note (e.g. who decides), wait time, or a small line under the End box |
+| Note | Step subtitle, gate note (e.g. who decides), wait time, or a small line under an End or Other box |
 
 An arrow to an earlier row becomes a loop. `after:G1 [Next build]` makes a loop enter the line just below G1, before it splits.
 
@@ -46,7 +46,7 @@ An arrow to an earlier row becomes a loop. `after:G1 [Next build]` makes a loop 
 - **Chapters**: parts listed under the name, separated by `|`.
 - **Pointer**: who owns the work if it lives in another process. The row is drawn grey with an arrow to the owner.
 
-**Settings**: title, version, stage letters and colours, column names, gaps, legend texts and a default note for every gate. `Colours` gives chosen values a coloured cell background, so you can skim who does what, with a legend entry, e.g. `Lead: Engineer=#A5F3FC, Designer=#FDBA74` (several columns: separate with `;`). `SideLane` draws a grey lane down the right side for something that can come up at any step, e.g. `Supplier | Late parts: tell purchasing`.
+**Settings**: title, version, stage letters and colours, column names, gaps, legend texts and a default note for every gate. `Colours` gives chosen values a coloured cell background, so you can skim who does what, with a legend entry, e.g. `Lead: Engineer=#A5F3FC, Designer=#FDBA74` (several columns: separate with `;`).
 
 ## Layout rules
 

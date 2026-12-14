@@ -133,7 +133,6 @@
     LegendWait: "Calendar wait",
     LegendPointer: "Pointer (work lives elsewhere)",
     Colours: "",
-    SideLane: "",
   };
 
   const list = (s) => String(s || "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -184,11 +183,11 @@
       if (byId[id]) { problems.push(`Box ID "${id}" is used twice.`); continue; }
       const type = (r.Type || "Step").trim();
       const T = type.charAt(0).toUpperCase() + type.slice(1).toLowerCase();
-      if (!["Start", "Step", "Gate", "Wait", "End"].includes(T)) problems.push(`Box "${id}": unknown type "${type}" (use Start, Step, Gate, Wait or End).`);
+      if (!["Start", "Step", "Gate", "Wait", "End", "Other"].includes(T)) problems.push(`Box "${id}": unknown type "${type}" (use Start, Step, Gate, Wait, End or Other).`);
       const row = parseFloat(r.Row);
       if (isNaN(row)) problems.push(`Box "${id}": the Row column needs a number.`);
       const col = (r.Column || "C").trim().toUpperCase().charAt(0);
-      const b = { id, type: T, label: r.Label || id, row: isNaN(row) ? 0 : row, col: "LCR".includes(col) ? col : "C",
+      const b = { id, type: T, label: r.Label || id, row: isNaN(row) ? 0 : row, col: "LCRS".includes(col) ? col : "C",
         next: parseLinks(r.Next), ifNo: parseLinks(r["If no"]), note: r.Note || "", items: [] };
       if (T === "Gate" && !b.note) b.note = S.GateNote;
       boxes.push(b); byId[id] = b;
@@ -237,6 +236,7 @@
     stepFill: "#F8FAFC", stepLine: "#475569", gateFill: "#FEF3C7", gateLine: "#A16207", gateNote: "#7C2D12",
     waitFill: "#F3E8FF", waitLine: "#7C3AED", startFill: "#E2E8F0", endFill: "#DCFCE7", endLine: "#166534",
     text: "#0F172A", muted: "#94A3B8", chapter: "#64748B", pointerFill: "#F8FAFC",
+    otherFill: "#F1F5F9", other: "#475569",
   };
   let ctx = null;
   function textWidth(s, size, weight, italic) {
@@ -333,6 +333,12 @@
       const w = Math.max(...b.lines.map((l) => textWidth(l, F.gate, "bold")), ...b.noteLines.map((l) => textWidth(l, 10)));
       b.w = Math.ceil(w + 2 * PAD);
       b.h = Math.ceil(b.lines.length * LH(F.gate) + b.noteLines.length * LH(10) + 2 * 10);
+    } else if (b.type === "Other") {   // work in another process: grey dashed box
+      b.lines = wrap(b.label, 28);
+      b.noteLines = b.note ? wrap(b.note, 34) : [];
+      const w = Math.max(...b.lines.map((l) => textWidth(l, F.gate, "bold")), ...b.noteLines.map((l) => textWidth(l, 10, "normal", true)));
+      b.w = Math.ceil(w + 2 * 12);
+      b.h = Math.ceil(b.lines.length * LH(F.gate) + b.noteLines.length * LH(10) + 2 * 9);
     } else if (b.type === "Start") {
       b.lines = wrap(b.label, 44);
       const w = Math.max(...b.lines.map((l) => textWidth(l, 10)));
@@ -359,7 +365,7 @@
     const placed = [];
     const lastIn = { L: null, R: null };
     for (const r of rows) {
-      const inRow = M.boxes.filter((b) => b.row === r);
+      const inRow = M.boxes.filter((b) => b.row === r && b.col !== "S");
       const hasL = inRow.some((b) => b.col === "L"), hasR = inRow.some((b) => b.col === "R");
       for (const b of inRow) {
         if (b.col === "C") b.x = 0;
@@ -373,6 +379,17 @@
       for (const b of inRow) b.y = top + b.h / 2;
       for (const b of inRow) { placed.push(b); if (b.col !== "C") lastIn[b.col] = b; }
     }
+    // Side boxes (Column S): left of the whole flow, level with a box in their row
+    const flowL = Math.min(...placed.map(L));
+    const sideLabels = M.boxes.flatMap((b) => b.next.filter((l) => b.col === "S" || (M.byId[l.to] || {}).col === "S").map((l) => l.label || ""));
+    let sx = flowL - Math.max(44, ...sideLabels.map((s) => textWidth(s, 9) + 30));
+    for (const b of M.boxes.filter((b) => b.col === "S")) {
+      const mates = placed.filter((p) => p.row === b.row);
+      const mate = mates.find((p) => p.col === "L") || mates[0];
+      b.x = sx - b.w / 2;
+      b.y = mate ? mate.y : Math.max(0, ...placed.filter((p) => p.row < b.row).map(B)) + gap + b.h / 2;
+      sx = L(b) - 30;
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -385,11 +402,13 @@
     const lines = [], labels = [];
     const by = M.byId;
     const forward = [], loops = [], rework = [];
+    const sideLinks = [];
     for (const b of M.boxes) {
       for (const l of b.next) {
         const t = by[l.to];
         if (!t) continue;
-        if (t.row > b.row && !l.after) forward.push({ s: b, t, label: l.label });
+        if (b.col === "S" || t.col === "S") sideLinks.push({ s: b, t, label: l.label });
+        else if (t.row > b.row && !l.after) forward.push({ s: b, t, label: l.label });
         else loops.push({ s: b, t, label: l.label, after: l.after });
       }
       for (const l of b.ifNo) if (by[l.to]) rework.push({ s: b, t: by[l.to], label: l.label || M.S.ReworkLabel });
@@ -535,7 +554,35 @@
         });
       }
     }
+    routeSide(sideLinks, lines, labels);
     return { lines, labels };
+  }
+
+  /** Links to and from side boxes: grey dashed. Level with the side box: straight across; else across, then up or down into it. */
+  function routeSide(links, lines, labels) {
+    const groups = new Map();   // side box -> its links
+    for (const e of links) { const X = e.s.col === "S" ? e.s : e.t; (groups.get(X) || groups.set(X, []).get(X)).push(e); }
+    for (const [X, es] of groups) {
+      const level = es.filter((e) => { const F = e.s === X ? e.t : e.s; return Math.abs(F.y - X.y) < F.h / 2 - 8; });
+      const above = es.filter((e) => !level.includes(e) && (e.s === X ? e.t : e.s).y < X.y);
+      const below = es.filter((e) => !level.includes(e) && !above.includes(e));
+      level.forEach((e, k) => {
+        const F = e.s === X ? e.t : e.s, y = X.y + (k - (level.length - 1) / 2) * 16;
+        const a = [R(X), y], f = [L(F), y];
+        lines.push({ pts: e.s === X ? [a, f] : [f, a], color: C.other, dash: true, width: 1.3 });
+        if (e.label) labels.push({ x: (R(X) + L(F)) / 2, y: k < (level.length - 1) / 2 || level.length === 1 ? y - 5 : y + 12,
+          text: e.label, anchor: "middle", size: 9, color: C.other });
+      });
+      for (const [grp, dir] of [[above, -1], [below, 1]]) {
+        grp.forEach((e, k) => {
+          const F = e.s === X ? e.t : e.s, x = X.x + (k - (grp.length - 1) / 2) * 16;
+          const yF = dir < 0 ? B(F) - 14 - k * 10 : T(F) + 18 + k * 10;
+          const pts = [[L(F), yF], [x, yF], [x, dir < 0 ? T(X) : B(X)]];
+          lines.push({ pts: e.s === X ? pts.reverse() : pts, color: C.other, dash: true, width: 1.3 });
+          if (e.label) labels.push({ x: x + 6, y: (yF + (dir < 0 ? T(X) : B(X))) / 2 + 3, text: e.label, anchor: "start", size: 9, color: C.other });
+        });
+      }
+    }
   }
 
   /** Loop label lines: a line break typed in Excel wins, else break before a bracket, else wrap at 18 characters. */
@@ -632,6 +679,11 @@
       let y = y0 + 10 + F.gate;
       for (const l of b.lines) { out.push(txt(x0 + PAD, y, l, { size: F.gate, bold: true })); y += LH(F.gate); }
       for (const l of b.noteLines) { out.push(txt(x0 + PAD, y, l, { size: 10 })); y += LH(10); }
+    } else if (b.type === "Other") {
+      out.push(`<rect x="${x0}" y="${y0}" width="${b.w}" height="${b.h}" rx="8" fill="${C.otherFill}" stroke="${C.other}" stroke-width="1.4" stroke-dasharray="5 3"/>`);
+      let y = y0 + 9 + F.gate;
+      for (const l of b.lines) { out.push(txt(b.x, y, l, { size: F.gate, bold: true, color: C.other, anchor: "middle" })); y += LH(F.gate); }
+      for (const l of b.noteLines) { out.push(txt(b.x, y, l, { size: 10, italic: true, color: C.other, anchor: "middle" })); y += LH(10); }
     } else if (b.type === "Start") {
       out.push(`<ellipse cx="${b.x}" cy="${b.y}" rx="${b.w / 2}" ry="${b.h / 2}" fill="${C.startFill}" stroke="${C.stepLine}" stroke-width="1.2"/>`);
       let y = b.y - (b.lines.length * LH(10)) / 2 + 10;
@@ -648,7 +700,7 @@
 
   function drawLine(l) {
     const d = l.pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
-    const id = l.color === C.loop ? "aLoop" : l.color === C.rework ? "aRework" : "aFlow";
+    const id = l.color === C.loop ? "aLoop" : l.color === C.rework ? "aRework" : l.color === C.other ? "aOther" : "aFlow";
     return `<path d="${d}" fill="none" stroke="${l.color}" stroke-width="${l.width}"${l.dash ? ` stroke-dasharray="${l.width > 1.5 ? "6 4" : "5 3"}"` : ""} marker-end="url(#${id})"/>`;
   }
 
@@ -696,27 +748,15 @@
       minX = Math.min(minX, a); maxX = Math.max(maxX, a + w);
     }
     const maxY = Math.max(...M.boxes.map(B));
-    // SideLane "Name | text": text turned to read top to bottom (glyphs face right of the baseline); a grey lane down the right side, for work that can come up at any step and lives elsewhere
-    let side = "";
-    if (String(M.S.SideLane || "").trim()) {
-      const [name, note] = String(M.S.SideLane).split("|").map((s) => s.trim());
-      const x = maxX + 24, w = note ? 46 : 30, y0 = Math.min(...M.boxes.map(T)), h = maxY - y0, cx = x + w / 2, cy = y0 + h / 2;
-      const tx = (dx, s, o) => `<text transform="translate(${cx + dx},${cy}) rotate(90)" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="${o.size}"${o.bold ? ' font-weight="bold"' : ""}${o.italic ? ' font-style="italic"' : ""} fill="${o.color}">${esc(s)}</text>`;
-      side = `<rect x="${x}" y="${y0}" width="${w}" height="${h}" rx="10" fill="${C.pointerFill}" stroke="${C.grid}" stroke-width="1.2" stroke-dasharray="5 3"/>` +
-        (note ? tx(4, name, { size: 13, bold: true, color: C.chapter }) + tx(-12, note, { size: 11, italic: true, color: C.chapter })
-              : tx(-5, name, { size: 13, bold: true, color: C.chapter }));
-      maxX = x + w;
-    }
     const m = 24;
     const vx = minX - m, vy = -headH - m, W = maxX - minX + 2 * m, H = maxY + headH + 2 * m;
     const marker = (id, col) => `<marker id="${id}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="${col}"/></marker>`;
     const parts = [
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${W.toFixed(1)} ${H.toFixed(1)}" width="${Math.ceil(W)}" height="${Math.ceil(H)}">`,
-      `<defs>${marker("aFlow", C.flow)}${marker("aRework", C.rework)}${marker("aLoop", C.loop)}</defs>`,
+      `<defs>${marker("aFlow", C.flow)}${marker("aRework", C.rework)}${marker("aLoop", C.loop)}${marker("aOther", C.other)}</defs>`,
       `<rect x="${vx}" y="${vy}" width="${W}" height="${H}" fill="#FFFFFF"/>`,
       txt(0, -headH + 16, title, { size: 18, anchor: "middle" }),
       leg.svg,
-      side,
       ...lines.map(drawLine),
       ...M.boxes.map((b) => drawBox(b, M)),
       ...labels.map((t) => txt(t.x, t.y, t.text, { size: t.size, bold: t.bold, color: t.color || C.text, anchor: t.anchor })),
