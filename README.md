@@ -36,7 +36,7 @@ You describe the process in a spreadsheet: steps, gates, waits, and the delivera
 | Column | C (centre line), L or R (left or right of it) |
 | Next | Arrows out: `P3 [Yes]; P4 [Yes: start right away]` |
 | If no | Rework arrows from a gate, same syntax |
-| Note | Step subtitle, gate note (e.g. who decides) or wait time |
+| Note | Step subtitle, gate note (e.g. who decides), wait time, or a small line under the End box |
 
 An arrow to an earlier row becomes a loop. `after:G1 [Next build]` makes a loop enter the line just below G1, before it splits.
 

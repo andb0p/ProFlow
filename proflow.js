@@ -339,9 +339,10 @@
       b.h = Math.ceil(b.lines.length * LH(10) + 26);
     } else {
       b.lines = wrap(b.label, 70);
-      const w = Math.max(...b.lines.map((l) => textWidth(l, 12, "bold")));
+      b.noteLines = b.note ? wrap(b.note, 90) : [];   // small line(s) under an End box
+      const w = Math.max(...b.lines.map((l) => textWidth(l, 12, "bold")), ...b.noteLines.map((l) => textWidth(l, 10)));
       b.w = Math.ceil(w + 2 * 18);
-      b.h = Math.ceil(b.lines.length * LH(12) + 2 * 10);
+      b.h = Math.ceil(b.lines.length * LH(12) + b.noteLines.length * LH(10) + 2 * 10);
     }
   }
 
@@ -638,8 +639,10 @@
       for (const l of b.lines) { out.push(txt(b.x, y, l, { size: 10, anchor: "middle" })); y += LH(10); }
     } else {
       out.push(`<rect x="${x0}" y="${y0}" width="${b.w}" height="${b.h}" rx="12" fill="${C.endFill}" stroke="${C.endLine}" stroke-width="2"/>`);
-      let y = b.y - (b.lines.length * LH(12)) / 2 + 12;
+      let y = T(b) + 10 + 12;
       for (const l of b.lines) { out.push(txt(b.x, y, l, { size: 12, bold: true, anchor: "middle" })); y += LH(12); }
+      y += LH(10) - LH(12);
+      for (const l of b.noteLines) { out.push(txt(b.x, y, l, { size: 10, color: C.endLine, anchor: "middle" })); y += LH(10); }
     }
     return out.join("");
   }
