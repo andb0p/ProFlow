@@ -1,8 +1,8 @@
 # ProFlow
 
-Process flowcharts from an Excel file, drawn in your browser.
+Process flowcharts built in your browser, or from an Excel file.
 
-You describe the process in a spreadsheet: steps, gates, waits, and the deliverables in each step with their stages and roles. ProFlow draws a clean, consistent chart and lets you download it as SVG or PNG.
+You describe the process: steps, gates, waits, and the deliverables in each step with their stages and roles. Do it in the editor on the page, or in a spreadsheet. ProFlow draws a clean, consistent chart as you go, and lets you download it as SVG or PNG, and as an Excel file you can open again later.
 
 **Open the tool:** https://andb0p.github.io/ProFlow/
 
@@ -10,18 +10,33 @@ You describe the process in a spreadsheet: steps, gates, waits, and the delivera
 
 ## Why it is safe to use with internal processes
 
-- **Nothing is uploaded.** The page reads your file with the browser's own functions and draws the chart on your computer.
-- **No third-party code.** Plain HTML and JavaScript (about 800 lines), with no libraries, fonts, analytics or trackers.
+- **Nothing is uploaded.** The page reads and writes your file with the browser's own functions and draws the chart on your computer.
+- **Your draft stays on your computer.** The editor keeps the chart you are working on in this browser's local storage, so it is still there when you come back. Clearing the browser's site data removes it.
+- **No third-party code.** Plain HTML and JavaScript (about 1,800 lines), with no libraries, fonts, analytics or trackers.
 - **Locked down.** The page's Content Security Policy forbids any request to other sites, so even a mistake in the code could not send data anywhere.
-- **Readable.** Everything is in [`proflow.js`](proflow.js) (drawing) and [`app.js`](app.js) (buttons), so your IT department can review it in an afternoon.
+- **Readable.** Everything is in [`proflow.js`](proflow.js) (reading, writing and drawing), [`editor.js`](editor.js) (the editor panel) and [`app.js`](app.js) (buttons), so your IT department can review it in an afternoon.
 - **Works offline.** Download the repository and serve the folder from any internal web server. It has no build step and no install.
 
 ## How to use it
+
+### In the browser
+
+1. Press **New chart**, open an Excel file, or load the example. The editor on the left shows every box; the chart on the right redraws as you type.
+2. Click a box in the list or in the chart to edit it: type, label, row, column, note, its arrows (pick the target box and a label) and, for a step, its table rows.
+3. Use **+ Step**, **+ Gate**, **+ Wait** and the other add buttons. A new box goes in after the selected one: the rows below move down and the selected box's arrows are passed on through the new box. Deleting a box joins the arrows into it to the boxes it pointed to.
+4. **Settings** holds the title, version, stages and colours, and the step table's columns (add, rename, reorder).
+5. **Download Excel** saves the chart as a normal ProFlow file; open it here again to keep working, or edit it in Excel. Download SVG or PNG for the picture.
+
+Undo and redo work for every change (Ctrl+Z, Ctrl+Y). **Hide editor** gives the chart the whole page.
+
+### From Excel
 
 1. Download the template from the page, or from [`template/ProFlow_Template.xlsx`](template/ProFlow_Template.xlsx).
 2. Fill in the **Boxes** and **Items** sheets. The **Help** sheet explains every column.
 3. Open the file in ProFlow, or drag it onto the page.
 4. Download SVG or PNG. After saving changes in Excel, press **Reload file**.
+
+Both ways use the same file: the editor reads and writes exactly the sheets described below.
 
 ## The spreadsheet
 
@@ -74,7 +89,7 @@ ProFlow applies these rules so that every chart reads the same way:
 
 ## Development
 
-The template and example are created by `python tools/make_files.py`, which needs openpyxl. The version is set in `proflow.js` (`version`); the template downloads as `ProFlow_Template_<version>.xlsx`, and charts download as `<Title>_<Version>.svg/.png` from the file's Settings. The page itself needs no build: edit and reload.
+The template and example are created by `python tools/make_files.py`, which needs openpyxl. The setting descriptions written to an exported Settings sheet are in `editor.js` (`SETTING_HELP`); keep them in step with `make_files.py`. The version is set in `proflow.js` (`version`); the template downloads as `ProFlow_Template_<version>.xlsx`, and charts download as `<Title>_<Version>.svg/.png` from the file's Settings. The page itself needs no build: edit and reload.
 
 ## Licence
 

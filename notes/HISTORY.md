@@ -1,6 +1,7 @@
 # ProFlow — history
 Newest first; read the top ~10 lines only. Entries: 1–3 lines, at most 300 characters; link commits or PRs for detail.
 
+- 2026-12-14 — Version 0.4.0: browser editor (box list, box form with arrow pickers, step tables, settings, columns, undo, draft kept in the browser) and Download Excel via a built-in .xlsx writer.
 - 2026-12-14 — Version 0.3.0; template download named by version; notes onboarded per ai-workspace. Docs + small app change.
 - 2026-12-14 — Note lines starting with `- ` become bullets; Step subtitles wrap to the table width (932f8f7, c45c72b).
 - 2026-12-14 — Other box type and side column S, grey dashed links; tried and dropped a SideLane setting (49563fd, bc47e2a).
