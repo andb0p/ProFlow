@@ -311,18 +311,20 @@
   $("new").addEventListener("click", async () => { lastFile = null; editor.newChart(); await useHandle(null); draw(); });
   $("open").addEventListener("click", pickAndOpen);
   $("file").addEventListener("change", (e) => { openFile(e.target.files[0], null); e.target.value = ""; });
-  $("example").addEventListener("click", async () => {
-    const embedded = window.PROFLOW_FILES && window.PROFLOW_FILES.example;   // the one-file version carries its own copy
+  async function loadExample(file, key) {
+    const embedded = window.PROFLOW_FILES && window.PROFLOW_FILES[key];   // the one-file version carries its own copies
     if (embedded) { lastFile = null; await load(Uint8Array.from(atob(embedded), (c) => c.charCodeAt(0)).buffer, "", null); return; }
     try {
-      const r = await fetch("examples/ProFlow_Example.xlsx");
+      const r = await fetch("examples/" + file);
       if (!r.ok) throw new Error("not found");
       lastFile = null;
       await load(await r.arrayBuffer(), "", null);
     } catch (e) {
-      notice('The example could not be loaded here. Open <b>examples/ProFlow_Example.xlsx</b> with Open…, or use the ProFlow web page.', { bad: true });
+      notice(`The example could not be loaded here. Open <b>examples/${file}</b> with Open…, or use the ProFlow web page.`, { bad: true });
     }
-  });
+  }
+  $("example").addEventListener("click", () => loadExample("ProFlow_Example.xlsx", "example"));
+  $("example2").addEventListener("click", () => loadExample("ProFlow_Complex_Example.xlsx", "complex"));
   $("reload").addEventListener("click", async () => {
     if (handle) {
       try { if (await permitted(handle, "read")) await openFile(await handle.getFile(), handle); await useHandle(handle, confirmed); }

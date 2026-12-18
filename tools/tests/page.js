@@ -237,6 +237,10 @@ const STANDINS = () => {
   const fromMd = await svg();
   check(clean(fromMd) === clean(pasted), "Markdown tables give the same chart (Chapters split by | are put back together)");
 
+  // the complex example: drawn with no problems
+  await page.click("#more summary"); await page.click("#example2"); await wait(700);
+  check((await svg()).includes('data-box="T4"') && (await page.locator("#problems").innerText()) === "", "the complex example loads with no problems");
+
   // narrow screen
   await page.setViewportSize({ width: 390, height: 844 }); await wait(300);
   check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 400, "no sideways page scroll on a phone", await page.evaluate(() => document.documentElement.scrollWidth));

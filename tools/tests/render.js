@@ -48,7 +48,7 @@ function sheetsOf(c) {
   await page.addScriptTag({ path: path.join(ROOT, "proflow.js") });
 
   const all = {};
-  for (const [name, file] of [["example", "examples/ProFlow_Example.xlsx"], ["template", "template/ProFlow_Template.xlsx"]])
+  for (const [name, file] of [["example", "examples/ProFlow_Example.xlsx"], ["complexExample", "examples/ProFlow_Complex_Example.xlsx"], ["template", "template/ProFlow_Template.xlsx"]])
     all[name] = { xlsx: fs.readFileSync(path.join(ROOT, file)).toString("base64"), expect: [] };
   all.promptExample = { sheets: promptExample(), expect: [] };
   for (const [name, c] of Object.entries(cases)) all[name] = { sheets: sheetsOf(c), expect: c.expect || [] };

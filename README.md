@@ -21,7 +21,7 @@ You describe the process: steps, gates, waits, parallel branches, and the delive
 
 ### In the browser
 
-1. Press **New chart**, **Open…** an Excel file, **Paste from AI**, or load the example under **More**. The editor on the left shows every box; the chart on the right redraws as you type.
+1. Press **New chart**, **Open…** an Excel file, **Paste from AI**, or load one of the two examples under **More** (a small bakery process, or a complex product-development process with parallel branches, waits, loops and side processes). The editor on the left shows every box; the chart on the right redraws as you type.
 2. Click a box in the list or in the chart to edit it: type, label, row, column, note, its arrows (pick the target box and a label) and, for a step, its table rows. Arrow keys move through the list.
 3. Use **+ Step**, **+ Gate**, **+ Wait** and the other add buttons. A new box goes in after the selected one: the rows below move down and the selected box's arrows are passed on through the new box. Deleting a box joins the arrows into it to the boxes it pointed to.
 4. Rearrange with **Up** and **Down** (or Alt+↑ ↓), and make parallel branches with **Beside row above / below**: the box moves next to the others and takes over their arrows in and out. Row numbers update by themselves.
@@ -107,7 +107,7 @@ The page needs no build: edit `proflow.js`, `editor.js`, `app.js` or `index.html
 - `tools/tests/page.js`: uses the page like a person would (editing, moving, find and replace, colours, saving, drafts, zoom, export, paste from AI).
 - `tools/tests/single.js`: opens the one-file version from disk.
 
-The template and example are created by `python3 tools/make_files.py`, which needs openpyxl. The setting descriptions are in `proflow.js` (`DEFAULTS`), `editor.js` (`SETTING_HELP`) and `make_files.py`; keep them in step. The version is set in `proflow.js` (`version`); the template downloads as `ProFlow_Template_<version>.xlsx`, and charts save as `<Title>_<Version>.xlsx/.svg/.png` from the file's Settings.
+The template and example are created by `python3 tools/make_files.py`, which needs openpyxl. The complex example is written by `node tools/make_complex_example.js` from the `complexProduct` test chart, with ProFlow's own Excel writer. The setting descriptions are in `proflow.js` (`DEFAULTS`), `editor.js` (`SETTING_HELP`) and `make_files.py`; keep them in step. The version is set in `proflow.js` (`version`); the template downloads as `ProFlow_Template_<version>.xlsx`, and charts save as `<Title>_<Version>.xlsx/.svg/.png` from the file's Settings.
 
 ## Licence
 

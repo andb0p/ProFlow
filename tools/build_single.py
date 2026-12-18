@@ -21,7 +21,7 @@ def build():
     prompt = re.search(r"```text\n(.*?)\n```", (ROOT / "AI_PROMPT.md").read_text(encoding="utf-8"), re.S).group(1)
     b64 = lambda p: base64.b64encode((ROOT / p).read_bytes()).decode()
     files = "window.PROFLOW_FILES = " + (
-        '{"example": "%s", "template": "%s", "prompt": %s};' % (b64("examples/ProFlow_Example.xlsx"), b64("template/ProFlow_Template.xlsx"), js_string(prompt)))
+        '{"example": "%s", "complex": "%s", "template": "%s", "prompt": %s};' % (b64("examples/ProFlow_Example.xlsx"), b64("examples/ProFlow_Complex_Example.xlsx"), b64("template/ProFlow_Template.xlsx"), js_string(prompt)))
     scripts = [files] + [(ROOT / n).read_text(encoding="utf-8") for n in ("proflow.js", "editor.js", "app.js")]
     for s in scripts:
         if "</script" in s.lower():

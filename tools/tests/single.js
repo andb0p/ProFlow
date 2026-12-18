@@ -21,6 +21,8 @@ const ROOT = path.resolve(__dirname, "..", "..");
   check(errors.length === 0, "the page loads with no blocked scripts", errors);
   await page.click("#more summary"); await page.click("#example"); await page.waitForTimeout(600);
   check(await page.locator('#view svg g[data-box="P1"]').count() === 1, "Load the example works from disk");
+  await page.click("#more summary"); await page.click("#example2"); await page.waitForTimeout(600);
+  check(await page.locator('#view svg g[data-box="T4"]').count() === 1, "Load the complex example works from disk");
   const tpl = await page.getAttribute("#template", "href");
   check(tpl.startsWith("data:application/vnd.openxmlformats"), "the template is embedded");
   await page.click("#more summary");
