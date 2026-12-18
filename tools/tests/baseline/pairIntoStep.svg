@@ -2,7 +2,7 @@
 <defs><marker id="aFlow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker><marker id="aRework" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#C2410C"/></marker><marker id="aLoop" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#7C3AED"/></marker><marker id="aOther" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker></defs>
 <rect x="-250" y="-104" width="653" height="480" fill="#FFFFFF"/>
 <text x="0.0" y="-64.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#0F172A" text-anchor="middle">Pair into a step</text>
-<rect x="-22.5" y="-46" width="41" height="22" fill="#FEF3C7" stroke="#A16207" stroke-width="2"/><text x="-2.0" y="-30.5" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#0F172A" text-anchor="middle">Gate</text>
+
 <path d="M0.0 39.0 L0.0 56.0 L-71.0 56.0 L-71.0 73.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
 <path d="M0.0 39.0 L0.0 56.0 L109.3 56.0 L109.3 73.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
 <path d="M-116.0 120.0 L-116.0 154.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>

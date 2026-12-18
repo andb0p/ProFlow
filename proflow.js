@@ -228,6 +228,11 @@
   const DEFAULTS = {
     Title: "Process",
     Version: "",
+    DocumentNo: "",
+    Date: "",
+    Owner: "",
+    ApprovedBy: "",
+    NumberSteps: "No",
     Stages: "A, B, C, D, P",
     StageColours: "#FDE68A, #BFDBFE, #BBF7D0, #E9D5FF, #FECACA",
     StageColumns: "Prelim, Release",
@@ -335,8 +340,25 @@
       }
       if (!columns.includes(col)) warn(`Settings > Colours names column "${col}", which is not in Items.`);
     }
+    if (yes(S.NumberSteps)) numberSteps(boxes);
     checkFlow(boxes, byId, warn);
     return { model: { S, boxes, byId, columns, stageCols, stages, stageColour, valueColour, issues }, problems };
+  }
+
+  const yes = (v) => /^(yes|y|true|1|ja|x)$/i.test(String(v || "").trim());
+
+  /** NumberSteps: steps are numbered top to bottom (1, 2, 3...); steps side by side share a number with a, b, c. Typed numbers are replaced. */
+  function numberSteps(boxes) {
+    const ORDER = { L: 0, C: 1, R: 2 };
+    const steps = boxes.filter((b) => b.type === "Step" && b.col !== "S");
+    const rows = [...new Set(steps.map((b) => b.row))].sort((a, b) => a - b);
+    rows.forEach((r, i) => {
+      const inRow = steps.filter((b) => b.row === r).sort((a, b) => ORDER[a.col] - ORDER[b.col]);
+      inRow.forEach((b, j) => {
+        const n = String(i + 1) + (inRow.length > 1 ? String.fromCharCode(97 + j) : "");
+        b.label = n + "  " + b.label.replace(/^\s*\d+[a-z]?[.)]?\s+/, "");
+      });
+    });
   }
 
   /** Flow checks: missing arrows, boxes that cannot be reached, one-way gates, very wide rows. */
@@ -968,7 +990,7 @@
       for (const s of M.stages) items.push({ w: 22, fill: M.stageColour[s], line: "#94A3B8", text: s, bold: false });
       items.push({ gap: 18 });
     }
-    items.push({ text: M.S.LegendGate, fill: C.gateFill, line: C.gateLine, lw: 2 });
+    if (used.gate) items.push({ text: M.S.LegendGate, fill: C.gateFill, line: C.gateLine, lw: 2 });
     if (used.wait) items.push({ text: M.S.LegendWait, fill: C.waitFill, line: C.waitLine });
     if (used.pointer) items.push({ text: M.S.LegendPointer, fill: C.pointerFill, line: C.grid, italic: true, color: C.muted });
     for (const [col, map] of Object.entries(M.valueColour)) {
@@ -995,8 +1017,14 @@
   function render(M) {
     for (const b of M.boxes) sizeBox(b, M);
     layout(M);
+    const drawIssues = [];   // a safety net: boxes that still ended up on top of each other
+    for (let i = 0; i < M.boxes.length; i++) for (let j = i + 1; j < M.boxes.length; j++) {
+      const a = M.boxes[i], c = M.boxes[j];
+      if (L(a) < R(c) - 1 && R(a) > L(c) + 1 && T(a) < B(c) - 1 && B(a) > T(c) + 1)
+        drawIssues.push({ text: `"${short(a.label)}" (${a.id}) and "${short(c.label)}" (${c.id}) are drawn on top of each other; give one of them another row.`, box: c.id });
+    }
     const { lines, labels } = route(M);
-    const used = { wait: M.boxes.some((b) => b.type === "Wait"), pointer: M.boxes.some((b) => b.items.some((i) => (i[M.S.PointerColumn] || "").trim())),
+    const used = { gate: M.boxes.some((b) => b.type === "Gate"), wait: M.boxes.some((b) => b.type === "Wait"), pointer: M.boxes.some((b) => b.items.some((i) => (i[M.S.PointerColumn] || "").trim())),
       // stage legend only when the Items sheet really uses a stage column
       stages: M.boxes.some((b) => b.items.some((i) => M.stageCols.some((c) => (i[c] || "").trim()))) };
     const title = M.S.Title + (M.S.Version ? " " + M.S.Version : "");
@@ -1009,7 +1037,22 @@
       const a = t.anchor === "end" ? t.x - w : t.anchor === "middle" ? t.x - w / 2 : t.x;
       minX = Math.min(minX, a); maxX = Math.max(maxX, a + w);
     }
-    const maxY = Math.max(...M.boxes.map(B));
+    let maxY = Math.max(...M.boxes.map(B));
+    // revision block (Document, Version, Date, Owner, Approved by): bottom right, only when one of them is filled in
+    const rev = [["Document", M.S.DocumentNo], ["Version", M.S.Version], ["Date", M.S.Date], ["Owner", M.S.Owner], ["Approved by", M.S.ApprovedBy]].filter((r) => (r[1] || "").trim());
+    let revSvg = "";
+    if (rev.length && [M.S.DocumentNo, M.S.Date, M.S.Owner, M.S.ApprovedBy].some((v) => (v || "").trim())) {
+      const kw = Math.max(...rev.map((r) => textWidth(r[0], 9, "bold"))) + 12, vw = Math.max(...rev.map((r) => textWidth(r[1], 9))) + 12, rh = 17;
+      const x0 = maxX - kw - vw, y0 = maxY + 28;
+      revSvg = `<g data-revision="1">` + rev.map((r, i) => {
+        const y = y0 + i * rh;
+        return `<rect x="${x0}" y="${y}" width="${kw}" height="${rh}" fill="${C.head}" stroke="${C.grid}" stroke-width="0.8"/>` +
+          `<rect x="${x0 + kw}" y="${y}" width="${vw}" height="${rh}" fill="#FFFFFF" stroke="${C.grid}" stroke-width="0.8"/>` +
+          txt(x0 + 6, y + 12, r[0], { size: 9, bold: true }) + txt(x0 + kw + 6, y + 12, r[1], { size: 9 });
+      }).join("") + `</g>`;
+      minX = Math.min(minX, x0);
+      maxY = y0 + rev.length * rh;
+    }
     const m = 24;
     const vx = minX - m, vy = -headH - m, W = maxX - minX + 2 * m, H = maxY + headH + 2 * m;
     const marker = (id, col) => `<marker id="${id}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="${col}"/></marker>`;
@@ -1022,15 +1065,17 @@
       ...lines.map(drawLine),
       ...M.boxes.map((b) => `<g data-box="${esc(b.id)}">${drawBox(b, M)}</g>`),   // data-box: the editor selects a box when it is clicked
       ...labels.map((t) => txt(t.x, t.y, t.text, { size: t.size, bold: t.bold, color: t.color || C.text, anchor: t.anchor })),
+      ...(revSvg ? [revSvg] : []),
       `</svg>`,
     ];
-    return { svg: parts.join("\n"), width: Math.ceil(W), height: Math.ceil(H) };
+    return { svg: parts.join("\n"), width: Math.ceil(W), height: Math.ceil(H), issues: drawIssues };
   }
 
   async function fromXlsx(buffer) {
     const sheets = await readXlsx(buffer);
     const { model, problems } = buildModel(sheets);
-    return Object.assign(render(model), { problems, model });
+    const r = render(model);
+    return Object.assign(r, { problems: problems.concat(r.issues.map((i) => i.text)), model });
   }
 
   global.ProFlow = { readXlsx, writeXlsx, buildModel, render, fromXlsx, parseLinks, DEFAULTS, version: "0.4.0" };

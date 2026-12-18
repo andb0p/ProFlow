@@ -85,7 +85,7 @@ function sheetsOf(c) {
           }
         }
       }
-      return { svg: r.svg, width: r.width, height: r.height, problems: (problems || []).map(String), overlaps, through: [...new Set(through)], issues: model.issues || [] };
+      return { svg: r.svg, width: r.width, height: r.height, problems: (problems || []).concat(r.issues.map((i) => i.text)), overlaps, through: [...new Set(through)], issues: model.issues || [] };
     }, c);
 
     const msgs = [];

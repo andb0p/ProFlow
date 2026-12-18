@@ -160,3 +160,18 @@ cases.skipArrows = {
   ],
   items: [["P2", "A", "B", "Test log", "Tester", "Engineer", "", "", "", ""]],
 };
+
+// automatic step numbering (typed numbers are replaced) and the revision block
+cases.numberingAndRevision = {
+  settings: [["Title", "Numbering and revision"], ["Version", "v3"], ["NumberSteps", "Yes"], ["DocumentNo", "PROC-001"], ["Date", "2026-12-18"], ["Owner", "Process owner"], ["ApprovedBy", "Quality manager"]],
+  boxes: [
+    ["IN", "Start", "Start", 1, "C", "P1", "", ""],
+    ["P1", "Step", "9  Typed number is replaced", 2, "C", "A; B; D", "", ""],
+    ["A", "Step", "Left", 3, "L", "J", "", ""],
+    ["B", "Step", "Middle", 3, "C", "J", "", ""],
+    ["D", "Step", "Right", 3, "R", "J", "", ""],
+    ["J", "Step", "Joined", 4, "C", "OUT", "", ""],
+    ["OUT", "End", "Done", 5, "C", "", "", ""],
+  ],
+  items: [],
+};
