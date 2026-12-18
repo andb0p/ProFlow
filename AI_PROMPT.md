@@ -44,11 +44,12 @@ Label: the text in the box, kept short. Keep the source's numbering for steps if
 
 Row: a whole number for the vertical position, 1 at the top. Follow the main flow downwards and give every box the next row number. Only boxes that run in parallel share a row. Boxes that follow each other never share a row.
 
-Column:
+Column: where the box sits in its row.
 - C: the main line, the usual choice.
-- L and R: two parallel boxes in one row, one left and one right of the main line. An L or R box alone in its row continues a side chain under the box above it in that column.
+- L and R: parallel boxes. All boxes in one row are drawn side by side, ordered left to right by Column (L, then C, then R) and then by their order in your table. Two parallel branches: L and R. Three: L, C and R. Four: L, L, R and R.
+- An L or R box alone in its row continues the branch above it: it lines up under the box it comes from.
 - S: an Other box, drawn left of the whole flow. Give it the row of the box it connects to.
-At most two boxes (L and R) can sit side by side in a row. With three or more parallel branches, put the extra ones in the next row in L or R, or combine them, and say so under "Check these".
+Four boxes side by side is the most that stays easy to read. With more parallel branches, say so under "Check these".
 
 Next: the arrows out of the box, written as ID or ID [label]. Several arrows: separate them with a semicolon, e.g. P3 [Yes]; P4 [Yes]. An arrow to a box in an earlier row is drawn as a loop back, e.g. from the end back to the first step for the next round; write it in Next as well. An End box usually has an empty Next.
 

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-598.0 -104.0 1196.0 468.0" width="1196" height="468">
+<defs><marker id="aFlow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker><marker id="aRework" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#C2410C"/></marker><marker id="aLoop" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#7C3AED"/></marker><marker id="aOther" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker></defs>
+<rect x="-598" y="-104" width="1196" height="468" fill="#FFFFFF"/>
+<text x="0.0" y="-64.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#0F172A" text-anchor="middle">Crowded rows</text>
+<rect x="-22.5" y="-46" width="41" height="22" fill="#FEF3C7" stroke="#A16207" stroke-width="2"/><text x="-2.0" y="-30.5" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#0F172A" text-anchor="middle">Gate</text>
+<path d="M0.0 39.0 L0.0 56.0 L-71.0 56.0 L-71.0 73.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
+<path d="M0.0 39.0 L0.0 56.0 L71.0 56.0 L71.0 73.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
+<path d="M-116.0 120.0 L-116.0 167.5 L-59.5 167.5" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
+<path d="M116.0 120.0 L116.0 167.5 L59.5 167.5" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
+<path d="M0.0 189.0 L0.0 206.0 L-419.0 206.0 L-419.0 223.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
+<path d="M0.0 189.0 L0.0 206.0 L-187.0 206.0 L-187.0 223.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
+<path d="M0.0 189.0 L0.0 206.0 L0.0 206.0 L0.0 223.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
+<path d="M0.0 189.0 L0.0 206.0 L187.0 206.0 L187.0 223.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
+<path d="M0.0 189.0 L0.0 206.0 L419.0 206.0 L419.0 223.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
+<path d="M-464.0 287.0 L464.0 287.0" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M0.0 287.0 L0.0 304.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
+<path d="M-464.0 270.0 L-464.0 287.0" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M-232.0 270.0 L-232.0 287.0" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M0.0 270.0 L0.0 287.0" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M232.0 270.0 L232.0 287.0" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M464.0 270.0 L464.0 287.0" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M-59.5 177.5 L-130.0 177.5 L-130.0 120.0" fill="none" stroke="#C2410C" stroke-width="1.2" stroke-dasharray="5 3" marker-end="url(#aRework)"/>
+<g data-box="IN"><ellipse cx="0" cy="19.5" rx="46" ry="19.5" fill="#E2E8F0" stroke="#475569" stroke-width="1.2"/><text x="0.0" y="23.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="10" fill="#0F172A" text-anchor="middle">Start</text></g>
+<g data-box="A"><rect x="-226" y="73" width="220" height="47" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.4"/><text x="-212.0" y="101.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#0F172A">A</text></g>
+<g data-box="B"><rect x="6" y="73" width="220" height="47" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.4"/><text x="20.0" y="101.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#0F172A">B</text></g>
+<g data-box="G1"><rect x="-59.5" y="154" width="119" height="35" rx="14" fill="#FEF3C7" stroke="#A16207" stroke-width="2.2"/><text x="0.0" y="175.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold" fill="#0F172A" text-anchor="middle">Split five ways?</text></g>
+<g data-box="F1"><rect x="-574" y="223" width="220" height="47" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.4"/><text x="-560.0" y="251.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#0F172A">F1</text></g>
+<g data-box="F2"><rect x="-342" y="223" width="220" height="47" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.4"/><text x="-328.0" y="251.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#0F172A">F2</text></g>
+<g data-box="F3"><rect x="-110" y="223" width="220" height="47" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.4"/><text x="-96.0" y="251.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#0F172A">F3</text></g>
+<g data-box="F4"><rect x="122" y="223" width="220" height="47" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.4"/><text x="136.0" y="251.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#0F172A">F4</text></g>
+<g data-box="F5"><rect x="354" y="223" width="220" height="47" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.4"/><text x="368.0" y="251.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#0F172A">F5</text></g>
+<g data-box="OUT"><rect x="-33" y="304" width="66" height="36" rx="12" fill="#DCFCE7" stroke="#166534" stroke-width="2"/><text x="0.0" y="326.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#0F172A" text-anchor="middle">Done</text></g>
+<text x="-136.0" y="148.8" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="9" fill="#0F172A" text-anchor="end">No: rework</text>
+</svg>

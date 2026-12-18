@@ -275,7 +275,8 @@
 
   /** Builds the model from sheets. Returns { model, problems }. */
   function buildModel(sheets) {
-    const problems = [];
+    const problems = [], issues = [];   // issues: the same messages, with the box they are about (the editor jumps to it)
+    const warn = (text, box) => { problems.push(text); issues.push({ text, box: box || null }); };
     const find = (name) => {
       const k = Object.keys(sheets).find((s) => s.toLowerCase() === name.toLowerCase());
       return k ? sheets[k] : null;
@@ -291,12 +292,12 @@
     for (const r of bt.body) {
       const id = r.ID;
       if (!id) continue;
-      if (byId[id]) { problems.push(`Box ID "${id}" is used twice.`); continue; }
+      if (byId[id]) { warn(`Box ID "${id}" is used twice.`, id); continue; }
       const type = (r.Type || "Step").trim();
       const T = type.charAt(0).toUpperCase() + type.slice(1).toLowerCase();
-      if (!["Start", "Step", "Gate", "Wait", "End", "Other"].includes(T)) problems.push(`Box "${id}": unknown type "${type}" (use Start, Step, Gate, Wait, End or Other).`);
+      if (!["Start", "Step", "Gate", "Wait", "End", "Other"].includes(T)) warn(`Box "${id}": unknown type "${type}" (use Start, Step, Gate, Wait, End or Other).`, id);
       const row = parseFloat(r.Row);
-      if (isNaN(row)) problems.push(`Box "${id}": the Row column needs a number.`);
+      if (isNaN(row)) warn(`Box "${id}": the Row column needs a number.`, id);
       const col = (r.Column || "C").trim().toUpperCase().charAt(0);
       const b = { id, type: T, label: r.Label || id, row: isNaN(row) ? 0 : row, col: "LCRS".includes(col) ? col : "C",
         next: parseLinks(r.Next), ifNo: parseLinks(r["If no"]), note: r.Note || "", items: [] };
@@ -311,13 +312,13 @@
     for (const r of it.body) {
       if (!r.Box) continue;
       const b = byId[r.Box];
-      if (!b) { problems.push(`Item "${r[S.ItemColumn] || "?"}" points to box "${r.Box}", which is not in Boxes.`); continue; }
-      if (b.type !== "Step") { problems.push(`Item "${r[S.ItemColumn] || "?"}": only Step boxes can have items (box "${r.Box}" is a ${b.type}).`); continue; }
+      if (!b) { warn(`Item "${r[S.ItemColumn] || "?"}" points to box "${r.Box}", which is not in Boxes.`); continue; }
+      if (b.type !== "Step") { warn(`Item "${r[S.ItemColumn] || "?"}": only Step boxes can have items (box "${r.Box}" is a ${b.type}).`, b.id); continue; }
       b.items.push(r);
     }
     for (const b of boxes)
       for (const l of b.next.concat(b.ifNo))
-        if (!byId[l.to]) problems.push(`Box "${b.id}" links to "${l.to}", which is not in Boxes.`);
+        if (!byId[l.to]) warn(`Box "${b.id}" links to "${l.to}", which is not in Boxes.`, b.id);
     const stages = list(S.Stages), colours = list(S.StageColours);
     const stageColour = {};
     stages.forEach((s, i) => (stageColour[s] = colours[i] || "#E5E7EB"));
@@ -330,12 +331,46 @@
       for (const kv of m[2].split(",")) {
         const [k, v] = kv.split("=").map((x) => (x || "").trim());
         if (k && /^#[0-9a-fA-F]{3,8}$/.test(v)) map[k] = v;
-        else if (k) problems.push(`Settings > Colours: "${kv.trim()}" needs the form value=#RRGGBB.`);
+        else if (k) warn(`Settings > Colours: "${kv.trim()}" needs the form value=#RRGGBB.`);
       }
-      if (!columns.includes(col)) problems.push(`Settings > Colours names column "${col}", which is not in Items.`);
+      if (!columns.includes(col)) warn(`Settings > Colours names column "${col}", which is not in Items.`);
     }
-    return { model: { S, boxes, byId, columns, stageCols, stages, stageColour, valueColour }, problems };
+    checkFlow(boxes, byId, warn);
+    return { model: { S, boxes, byId, columns, stageCols, stages, stageColour, valueColour, issues }, problems };
   }
+
+  /** Flow checks: missing arrows, boxes that cannot be reached, one-way gates, very wide rows. */
+  function checkFlow(boxes, byId, warn) {
+    if (!boxes.length) return;
+    const name = (b) => `"${short(b.label)}" (${b.id})`;
+    const into = new Set();
+    for (const b of boxes) for (const l of b.next.concat(b.ifNo)) if (byId[l.to]) into.add(l.to);
+    const starts = boxes.filter((b) => b.type === "Start");
+    if (!starts.length) warn("There is no Start box, so the chart has no clear beginning.");
+    if (!boxes.some((b) => b.type === "End")) warn("There is no End box, so the chart has no clear finish.");
+    for (const b of boxes) {
+      if (b.type === "Other") continue;   // work in another process may be linked one way only
+      if (b.type !== "End" && !b.next.concat(b.ifNo).some((l) => byId[l.to])) warn(`${name(b)} has no arrow out.`, b.id);
+      if (b.type !== "Start" && !into.has(b.id)) warn(`${name(b)} has no arrow in.`, b.id);
+      if (b.type === "Gate" && b.next.length + b.ifNo.length === 1) warn(`Gate ${name(b)} has only one way out; a gate usually has a Yes and a No.`, b.id);
+    }
+    if (starts.length) {   // reachable from a Start along Next and If no
+      const seen = new Set(starts.map((b) => b.id));
+      const queue = starts.slice();
+      while (queue.length) {
+        const b = queue.shift();
+        for (const l of b.next.concat(b.ifNo)) if (byId[l.to] && !seen.has(l.to)) { seen.add(l.to); queue.push(byId[l.to]); }
+      }
+      for (const b of boxes)
+        if (!seen.has(b.id) && into.has(b.id) && b.type !== "Other") warn(`${name(b)} cannot be reached from the Start box.`, b.id);
+    }
+    const perRow = new Map();
+    for (const b of boxes) if (b.col !== "S") (perRow.get(b.row) || perRow.set(b.row, []).get(b.row)).push(b);
+    for (const [row, bs] of perRow)
+      if (bs.length > 4) warn(`Row ${row} has ${bs.length} boxes side by side; the chart gets very wide (4 or fewer is easier to read).`, bs[0].id);
+  }
+  const short = (s) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > 40 ? s.slice(0, 39) + "…" : s; };
+
 
   /* ------------------------------------------------------------------ */
   /* 3. Measuring                                                         */
@@ -419,10 +454,9 @@
     const heights = rows.map((r) =>
       Math.ceil(Math.max(...r.cells.map((cell) => cell.lines.length * LH(cell.size) + (cell.chapters || []).length * LH(F.chapter))) + 2 * CP));
     const headH = Math.ceil(LH(F.head) + 2 * CP);
-    const tableW = widths.reduce((a, b) => a + b, 0);
+    const tableW = rows.length ? widths.reduce((a, b) => a + b, 0) : 0;   // a step without rows is as wide as its title (min. 220 px)
     const tableH = rows.length ? headH + heights.reduce((a, b) => a + b, 0) : 0;
     const titleW = textWidth(b.label, F.title, "bold");
-    // subtitle wraps to the table's width (at least 380 px), so a long note never leaves a lone word on a line
     // subtitle wraps to the table's width (at least 380 px). A note line starting with "- " or "• " is a bullet with a hanging indent.
     const limit = Math.max(tableW, 380), subLines = [], IND = 12;
     for (let para of String(b.note || "").split("\n")) {
@@ -441,7 +475,7 @@
     const subW = Math.max(0, ...subLines.map((l) => l.indent + textWidth(l.text, F.sub, "normal", true)));
     b.table = { cols, widths, rows, heights, headH, tableW, tableH };
     b.subLines = subLines;
-    b.w = Math.ceil(Math.max(tableW, titleW, subW) + 2 * PAD);
+    b.w = Math.ceil(Math.max(tableW, titleW, subW, rows.length ? 0 : 220 - 2 * PAD) + 2 * PAD);
     b.h = Math.ceil(PAD + LH(F.title) + subLines.length * LH(F.sub) + (rows.length ? 10 + tableH : 0) + PAD);
   }
 
@@ -490,17 +524,30 @@
     const rows = [...new Set(M.boxes.map((b) => b.row))].sort((a, b) => a - b);
     const placed = [];
     const lastIn = { L: null, R: null };
+    const ORDER = { L: 0, C: 1, R: 2 };
+    const forwardIn = new Map();   // box -> boxes with a forward arrow into it
+    for (const b of M.boxes) for (const l of b.next) { const t = M.byId[l.to]; if (t && t.row > b.row && !l.after) (forwardIn.get(t) || forwardIn.set(t, []).get(t)).push(b); }
     for (const r of rows) {
-      const inRow = M.boxes.filter((b) => b.row === r && b.col !== "S");
-      const hasL = inRow.some((b) => b.col === "L"), hasR = inRow.some((b) => b.col === "R");
-      for (const b of inRow) {
+      // boxes in one row sit side by side, left to right by Column (L, C, R) and then sheet order
+      const inRow = M.boxes.filter((b) => b.row === r && b.col !== "S").sort((a, b) => ORDER[a.col] - ORDER[b.col]);
+      if (inRow.length === 1) {
+        const b = inRow[0], src = forwardIn.get(b) || [];
         if (b.col === "C") b.x = 0;
-        else if (b.col === "L") b.x = hasR || !lastIn.L ? -seam / 2 - b.w / 2 : lastIn.L.x;
-        else b.x = hasL || !lastIn.R ? seam / 2 + b.w / 2 : lastIn.R.x;
+        // a lone L or R box under a branch of a wide row (3 or more side by side) continues that branch
+        else if (src.length === 1 && (src[0].wide || src[0].chain)) { b.x = src[0].x; b.chain = true; }
+        else if (b.col === "L") b.x = lastIn.L ? lastIn.L.x : -seam / 2 - b.w / 2;
+        else b.x = lastIn.R ? lastIn.R.x : seam / 2 + b.w / 2;
+      } else {
+        // even count: the middle seam on the centre line; odd count: the middle box on the centre line
+        const n = inRow.length, mid = Math.floor(n / 2);
+        let x = n % 2 ? -inRow[mid].w / 2 - inRow.slice(0, mid).reduce((a, b) => a + b.w + seam, 0)
+                      : -seam / 2 - inRow.slice(0, mid).reduce((a, b) => a + b.w, 0) - (mid - 1) * seam;
+        for (const b of inRow) { b.x = x + b.w / 2; x += b.w + seam; if (n >= 3) b.wide = true; }
       }
       let top = 0;
       for (const b of inRow) {
         for (const p of placed) if (L(p) < R(b) - 1 && R(p) > L(b) + 1) top = Math.max(top, B(p) + gap);
+        for (const p of forwardIn.get(b) || []) if (p.y !== undefined) top = Math.max(top, B(p) + gap);   // always below every box with an arrow into it
       }
       for (const b of inRow) b.y = top + b.h / 2;
       for (const b of inRow) { placed.push(b); if (b.col !== "C") lastIn[b.col] = b; }
@@ -552,12 +599,60 @@
     const stemPoint = new Map();
     const flowGeom = new Map(); // edge -> {kind, x}
     const doneLabel = new Set();
+    const joined = new Set();
+    // an arrow that skips rows goes around the boxes in its way: sideways, down a lane beside them, back in above its target
+    const detours = [];
+    const detour = (pts, s, t) => {
+      const last = pts.length - 1, [tx] = pts[last], ya = pts[last - 1][1];
+      if (pts[last - 1][0] !== tx) return null;
+      const blocked = M.boxes.some((b) => b !== s && b !== t && b.col !== "S" && L(b) + 2 < tx && R(b) - 2 > tx && T(b) < T(t) - 2 && B(b) > ya + 2);
+      if (!blocked) return null;
+      const near = M.boxes.filter((b) => b !== t && b.col !== "S" && T(b) < T(t) - 2 && B(b) > ya + 2);
+      const side = tx >= 0 ? 1 : -1;
+      const mine = detours.filter((d) => d.side === side && d.y1 < T(t) && d.y2 > ya);
+      let lane = side > 0 ? Math.max(...near.map(R)) + 18 : Math.min(...near.map(L)) - 18;
+      for (const d of mine) lane = side > 0 ? Math.max(lane, d.x + 14) : Math.min(lane, d.x - 14);
+      const yb = T(t) - Math.min(+M.S.VerticalGap / 2, 14) - 7 * mine.length;
+      const y0 = ya + (pts.length === 2 ? Math.min(+M.S.VerticalGap / 2, 14) : 0);
+      detours.push({ x: lane, side, y1: y0, y2: yb });
+      const head = pts.length === 2 ? [pts[0], [tx, y0]] : pts.slice(0, last);
+      return { lane, pts: head.concat([[lane, y0], [lane, yb], [tx, yb], [tx, T(t)]]) };
+    };
+    // three or more branches into one box, each coming straight down in its own place with nothing in the way
+    const joinOk = new Map();
+    const joinable = (t, ins) => {
+      if (joinOk.has(t)) return joinOk.get(t);
+      let ok = ins.length >= 3;
+      if (ok) {
+        const xs = ins.map((o) => o.s.x).sort((a, b) => a - b);
+        const ym = Math.max(...ins.map((o) => B(o.s))) + (T(t) - Math.max(...ins.map((o) => B(o.s)))) / 2;
+        ok = xs.every((x, i) => !i || x - xs[i - 1] > 24) && ins.every((o) => B(o.s) + 10 < T(t)) &&
+          ins.every((o) => !M.boxes.some((b) => b !== o.s && b !== t && b.col !== "S" && L(b) < o.s.x && R(b) > o.s.x && T(b) < ym && B(b) > B(o.s)));
+      }
+      joinOk.set(t, ok);
+      return ok;
+    };
 
     for (const e of forward) {
       const s = e.s, t = e.t;
       const ins = incoming.get(t), outs = outgoing.get(s);
       const overlap = [Math.max(L(s), L(t)), Math.min(R(s), R(t))];
-      let pts, kind;
+      let pts, kind, split = false;
+      if (joinable(t, ins)) {   // three or more parallel branches: one shared join line
+        const ym = Math.max(...ins.map((o) => B(o.s))) + (T(t) - Math.max(...ins.map((o) => B(o.s)))) / 2;
+        pts = [[s.x, B(s)], [s.x, ym]];
+        kind = { kind: "join", x: s.x, ym };
+        if (!joined.has(t)) {
+          joined.add(t);
+          const xs = ins.map((o) => o.s.x).concat(t.x);
+          lines.push({ pts: [[Math.min(...xs), ym], [Math.max(...xs), ym]], color: C.flow, dash: false, width: 1.2, arrow: false });
+          lines.push({ pts: [[t.x, ym], [t.x, T(t)]], color: C.flow, dash: false, width: 1.2 });
+        }
+        flowGeom.set(s.id + ">" + t.id, kind);
+        lines.push({ pts, color: C.flow, dash: false, width: 1.2, arrow: false });
+        if (e.label) labels.push({ x: s.x + 6, y: (B(s) + ym) / 2 + 3, text: e.label, anchor: "start", size: 9 });
+        continue;
+      }
       if (t.type === "Gate" && ins.length >= 2 && (s.x < L(t) || s.x > R(t))) {
         const side = s.x < t.x ? -1 : 1;
         pts = [[s.x, B(s)], [s.x, t.y - 4], [t.x + side * t.w / 2, t.y - 4]];
@@ -568,12 +663,16 @@
         pts = [[s.x, B(s)], [s.x, ym], [ex, ym], [ex, T(t)]];
         stemPoint.set(s, [s.x, B(s) + (ym - B(s)) / 2]);
         kind = { kind: "stem", x: ex };
+        split = true;
+        const d = detour(pts, s, t);
+        if (d) { pts = d.pts; kind = { kind: "detour", x: d.lane }; }
         const same = outs.every((o) => o.label === outs[0].label);
         if (e.label && same && !doneLabel.has(s.id)) {   // one shared label: on the stem
           doneLabel.add(s.id);
           labels.push({ x: s.x + 6, y: (B(s) + ym) / 2 + 3, text: e.label, anchor: "start", size: 9 });
         } else if (e.label && !same) {                    // different labels: each halfway down its own branch
-          labels.push({ x: ex + 6, y: (ym + T(t)) / 2 + 3, text: e.label, anchor: "start", size: 9 });
+          if (kind.kind === "detour") labels.push({ x: kind.x + 6, y: (pts[2][1] + pts[3][1]) / 2 + 3, text: e.label, anchor: "start", size: 9 });
+          else labels.push({ x: ex + 6, y: (ym + T(t)) / 2 + 3, text: e.label, anchor: "start", size: 9 });
         }
       } else if (overlap[0] + 8 < overlap[1] - 8) {
         const x = outs.length >= 2 ? clamp(t.x, overlap[0] + 20, overlap[1] - 20) : ins.length >= 2 ? clamp(s.x, overlap[0] + 16, overlap[1] - 16) : clamp(s.x, overlap[0] + 16, overlap[1] - 16);
@@ -584,9 +683,13 @@
         pts = [[s.x, B(s)], [s.x, ym], [t.x, ym], [t.x, T(t)]];
         kind = { kind: "z", x: t.x };
       }
+      if (kind.kind === "top" || kind.kind === "z") {
+        const d = detour(pts, s, t);
+        if (d) { pts = d.pts; kind = { kind: "detour", x: d.lane }; }
+      }
       flowGeom.set(s.id + ">" + t.id, kind);
       lines.push({ pts, color: C.flow, dash: false, width: 1.2 });
-      if (e.label && kind.kind !== "stem") {
+      if (e.label && kind.kind !== "stem" && !split) {
         const [mx, my, vert] = midpoint(pts);
         labels.push(vert ? { x: mx + 6, y: my + 3, text: e.label, anchor: "start", size: 9 } : { x: mx, y: my - 4, text: e.label, anchor: "middle", size: 9 });
       }
@@ -615,6 +718,21 @@
         const x = k.x + side * 14;
         lines.push({ pts: [[g.x + side * g.w / 2, g.y + 6], [x, g.y + 6], [x, B(t)]], color: C.rework, dash: true, width: 1.2 });
         labels.push({ x: x + side * 6, y: (B(t) + g.y) / 2 + 3, text: e.label, anchor: side > 0 ? "start" : "end", size: 9 });
+      } else if (k && k.kind === "join") {   // back into one of three or more joined branches
+        if (k.x > L(g) + 10 && k.x < R(g) - 10) {   // a branch above the gate: straight up beside its line
+          const x = k.x + 16;
+          lines.push({ pts: [[x, T(g)], [x, B(t)]], color: C.rework, dash: true, width: 1.2 });
+          labels.push({ x: x + 6, y: (k.ym + B(t)) / 2 + 3, text: e.label, anchor: "start", size: 9 });
+        } else {   // a branch off to the side: out of the gate's side, nearer branches higher up so lines never cross
+          const side = k.x < g.x ? -1 : 1;
+          const mates = rework.filter((o) => o.s === g && (flowGeom.get(o.t.id + ">" + g.id) || {}).kind === "join")
+            .map((o) => flowGeom.get(o.t.id + ">" + g.id).x).filter((x) => (x < g.x ? -1 : 1) === side && !(x > L(g) + 10 && x < R(g) - 10))
+            .sort((a, b) => Math.abs(a - g.x) - Math.abs(b - g.x));
+          const nth = mates.indexOf(k.x);
+          const x = k.x + side * 14, y = g.y + Math.min(6 + 6 * nth, g.h / 2 - 3);
+          lines.push({ pts: [[g.x + side * g.w / 2, y], [x, y], [x, B(t)]], color: C.rework, dash: true, width: 1.2 });
+          labels.push({ x: x + side * 6, y: (k.ym + B(t)) / 2 + 3, text: e.label, anchor: side > 0 ? "start" : "end", size: 9 });
+        }
       } else far.push(e);
     }
     // far rework: own lane, lower target on the inner lane, room for the label when a gate has several
@@ -629,6 +747,7 @@
       const between = M.boxes.filter((b) => b.y >= T(t) - 1 && b.y <= g.y + 1 && (side < 0 ? b.x <= g.x : b.x >= g.x));
       const room = 22 + (farCount.get(g) > 1 ? textWidth(e.label, 9) + 10 : 0);
       let lane = side < 0 ? Math.min(...between.map(L)) - room : Math.max(...between.map(R)) + room;
+      for (const d of detours) if (d.side === side && d.y1 < g.y && d.y2 > T(t)) lane = side < 0 ? Math.min(lane, d.x - 14) : Math.max(lane, d.x + 14);
       const prev = lastLane[side];
       if (prev !== null) lane = side < 0 ? Math.min(lane, prev - 14) : Math.max(lane, prev + 14);
       lastLane[side] = lane;
@@ -644,7 +763,12 @@
     for (const fs of byGate.values()) {
       if (fs.length === 1) {   // one: halfway along the line out of the gate
         const f = fs[0];
-        wrap(f.label, 22).forEach((l, i) => labels.push({ x: (f.gx + f.x) / 2, y: f.y2 + 14 + i * 11, text: l, anchor: "middle", size: 9 }));
+        wrap(f.label, 22).forEach((l, i) => {
+          // centred under the line; pushed outward when the line is shorter than the label, so it never runs into the gate
+          const w = textWidth(l, 9), room = Math.abs(f.gx - f.x);
+          const x = w + 8 <= room ? (f.gx + f.x) / 2 : f.gx + f.side * (4 + w / 2);
+          labels.push({ x, y: f.y2 + 14 + i * 11, text: l, anchor: "middle", size: 9 });
+        });
       } else {                 // several: each on the line into its own target
         for (const f of fs) labels.push({ x: f.x - f.side * 6, y: f.y1 - 5, text: f.label, anchor: f.side < 0 ? "start" : "end", size: 9 });
       }
@@ -656,8 +780,8 @@
     for (const side of [-1, 1]) {
       const group = loops.filter((e) => loopSide(e) === side).sort((a, b) => tipY(b) - tipY(a));
       if (!group.length) continue;
-      const edge = side < 0 ? Math.min(...M.boxes.map(L), ...farLanes.filter((f) => f.side < 0).map((f) => f.x))
-                            : Math.max(...M.boxes.map(R), ...farLanes.filter((f) => f.side > 0).map((f) => f.x));
+      const edge = side < 0 ? Math.min(...M.boxes.map(L), ...farLanes.filter((f) => f.side < 0).map((f) => f.x), ...detours.filter((d) => d.side < 0).map((d) => d.x))
+                            : Math.max(...M.boxes.map(R), ...farLanes.filter((f) => f.side > 0).map((f) => f.x), ...detours.filter((d) => d.side > 0).map((d) => d.x));
       const loopLabels = [];
       group.forEach((e, k) => {
         const lane = edge + side * (22 + k * 20);
@@ -835,7 +959,7 @@
   function drawLine(l) {
     const d = l.pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
     const id = l.color === C.loop ? "aLoop" : l.color === C.rework ? "aRework" : l.color === C.other ? "aOther" : "aFlow";
-    return `<path d="${d}" fill="none" stroke="${l.color}" stroke-width="${l.width}"${l.dash ? ` stroke-dasharray="${l.width > 1.5 ? "6 4" : "5 3"}"` : ""} marker-end="url(#${id})"/>`;
+    return `<path d="${d}" fill="none" stroke="${l.color}" stroke-width="${l.width}"${l.dash ? ` stroke-dasharray="${l.width > 1.5 ? "6 4" : "5 3"}"` : ""}${l.arrow === false ? "" : ` marker-end="url(#${id})"`}/>`;
   }
 
   function legend(M, y, used) {

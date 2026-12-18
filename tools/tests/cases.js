@@ -62,6 +62,101 @@ const cases = {
     ],
     items: [["P1", "A", "", "Thing one", "", "", "", "", "", ""]],
   },
+  // three branches from a gate, joined into a gate that sends rework back into all three
+  threeBranches: {
+    settings: [["Title", "Three branches"]],
+    boxes: [
+      ["IN", "Start", "Start", 1, "C", "G1", "", ""],
+      ["G1", "Gate", "Go ahead?", 2, "C", "A [Yes]; B [Yes]; D [Yes]", "IN [No]", ""],
+      ["A", "Step", "3a  Mechanics", 3, "L", "G2", "", ""],
+      ["B", "Step", "3b  Electronics", 3, "C", "G2", "", ""],
+      ["D", "Step", "3c  Software", 3, "R", "G2", "", ""],
+      ["G2", "Gate", "All three done?", 4, "C", "OUT [Yes]", "A; B; D", ""],
+      ["OUT", "End", "Done", 5, "C", "", "", ""],
+    ],
+    items: [
+      ["A", "A", "B", "Drawing", "Designer", "Engineer", "", "", "", ""],
+      ["B", "A", "B", "Schematic", "Engineer", "Senior engineer", "", "", "", ""],
+      ["D", "A", "B", "Code", "Developer", "Senior developer", "", "", "", ""],
+    ],
+  },
+  // four branches with different widths; two of them continue in chains before joining into a step
+  fourBranchesChains: {
+    settings: [["Title", "Four branches with chains"]],
+    boxes: [
+      ["IN", "Start", "Start", 1, "C", "P1", "", ""],
+      ["P1", "Step", "1  Plan", 2, "C", "A; B; D; E", "", ""],
+      ["A", "Step", "2a  Short", 3, "L", "A2", "", ""],
+      ["B", "Step", "2b  A much longer branch title here", 3, "L", "J", "", ""],
+      ["D", "Step", "2c  Third", 3, "R", "J", "", ""],
+      ["E", "Step", "2d  Fourth branch", 3, "R", "E2", "", ""],
+      ["A2", "Step", "3a  Follow-up of 2a", 4, "L", "J", "", ""],
+      ["E2", "Wait", "WAIT: parts for 2d", 5, "R", "J", "", "2 weeks"],
+      ["J", "Step", "4  Joined", 6, "C", "G1", "", ""],
+      ["G1", "Gate", "Ready?", 7, "C", "OUT [Yes]", "J", ""],
+      ["OUT", "End", "Done", 8, "C", "P1 [Next round]", "", ""],
+    ],
+    items: [["A", "A", "", "Item", "Engineer", "", "", "", "", ""], ["E", "", "", "Long item name for the fourth branch", "", "", "", "", "", ""]],
+  },
+  // two centre boxes in one row (used to overlap) and five boxes side by side (warning)
+  crowdedRows: {
+    settings: [["Title", "Crowded rows"]],
+    boxes: [
+      ["IN", "Start", "Start", 1, "C", "A; B", "", ""],
+      ["A", "Step", "A", 2, "C", "G1", "", ""],
+      ["B", "Step", "B", 2, "C", "G1", "", ""],
+      ["G1", "Gate", "Split five ways?", 3, "C", "F1; F2; F3; F4; F5", "A", ""],
+      ["F1", "Step", "F1", 4, "L", "OUT", "", ""],
+      ["F2", "Step", "F2", 4, "L", "OUT", "", ""],
+      ["F3", "Step", "F3", 4, "C", "OUT", "", ""],
+      ["F4", "Step", "F4", 4, "R", "OUT", "", ""],
+      ["F5", "Step", "F5", 4, "R", "OUT", "", ""],
+      ["OUT", "End", "Done", 5, "C", "", "", ""],
+    ],
+    items: [],
+    expect: ["Row 4 has 5 boxes side by side"],
+  },
+  // flow mistakes the page should point out
+  flowMistakes: {
+    settings: [["Title", "Flow mistakes"]],
+    boxes: [
+      ["A", "Step", "First", 1, "C", "B", "", ""],
+      ["B", "Step", "Dead end", 2, "C", "", "", ""],
+      ["G", "Gate", "One way only?", 3, "C", "D", "", ""],
+      ["D", "Step", "After the gate", 4, "C", "", "", ""],
+      ["X", "Step", "Linked to nothing", 5, "C", "Z", "", ""],
+    ],
+    items: [],
+    expect: ["There is no Start box", "There is no End box", '"Dead end" (B) has no arrow out', '"One way only?" (G) has only one way out',
+      '"One way only?" (G) has no arrow in', '"After the gate" (D) has no arrow out', '"First" (A) has no arrow in', '"Linked to nothing" (X) has no arrow in',
+      'Box "X" links to "Z"', '"Linked to nothing" (X) has no arrow out'],
+  },
+  unreachable: {
+    settings: [["Title", "Unreachable loop"]],
+    boxes: [
+      ["IN", "Start", "Start", 1, "C", "OUT", "", ""],
+      ["P", "Step", "Island", 2, "C", "Q", "", ""],
+      ["Q", "Step", "Island 2", 3, "C", "P", "", ""],
+      ["OUT", "End", "Done", 4, "C", "", "", ""],
+    ],
+    items: [],
+    expect: ['"Island" (P) cannot be reached', '"Island 2" (Q) cannot be reached'],
+  },
 };
 
 module.exports = { BOX, ITEM, cases };
+
+// an arrow that skips steps (a "No: skip" path and a long one from the start)
+cases.skipArrows = {
+  settings: [["Title", "Arrows that skip rows"]],
+  boxes: [
+    ["IN", "Start", "Start", 1, "C", "G1", "", ""],
+    ["G1", "Gate", "Testing needed?", 2, "C", "P1 [Yes]; P3 [No: skip tests]", "", ""],
+    ["P1", "Step", "1  Test plan", 3, "C", "P2", "", ""],
+    ["P2", "Step", "2  Test run with a wide title for a wide box", 4, "C", "P3", "", ""],
+    ["P3", "Step", "3  Report", 5, "C", "G2", "", ""],
+    ["G2", "Gate", "Approved?", 6, "C", "OUT [Yes]", "P1 [No: back to the plan]", ""],
+    ["OUT", "End", "Done", 7, "C", "P1 [Next release]", "", ""],
+  ],
+  items: [["P2", "A", "B", "Test log", "Tester", "Engineer", "", "", "", ""]],
+};

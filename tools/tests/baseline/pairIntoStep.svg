@@ -1,18 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-376.0 -104.0 779.0 480.0" width="779" height="480">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-250.0 -104.0 653.0 480.0" width="653" height="480">
 <defs><marker id="aFlow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker><marker id="aRework" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#C2410C"/></marker><marker id="aLoop" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#7C3AED"/></marker><marker id="aOther" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker></defs>
-<rect x="-376" y="-104" width="779" height="480" fill="#FFFFFF"/>
+<rect x="-250" y="-104" width="653" height="480" fill="#FFFFFF"/>
 <text x="0.0" y="-64.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#0F172A" text-anchor="middle">Pair into a step</text>
 <rect x="-22.5" y="-46" width="41" height="22" fill="#FEF3C7" stroke="#A16207" stroke-width="2"/><text x="-2.0" y="-30.5" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#0F172A" text-anchor="middle">Gate</text>
-<path d="M0.0 39.0 L0.0 56.0 L-102.5 56.0 L-102.5 73.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
+<path d="M0.0 39.0 L0.0 56.0 L-71.0 56.0 L-71.0 73.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
 <path d="M0.0 39.0 L0.0 56.0 L109.3 56.0 L109.3 73.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
-<path d="M-179.0 120.0 L-179.0 154.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
-<path d="M157.0 120.0 L157.0 235.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
-<path d="M-157.0 201.0 L-157.0 235.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
+<path d="M-116.0 120.0 L-116.0 154.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
+<path d="M94.0 120.0 L94.0 235.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
+<path d="M-94.0 201.0 L-94.0 235.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
 <path d="M0.0 282.0 L0.0 316.0" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#aOther)"/>
 <g data-box="IN"><ellipse cx="0" cy="19.5" rx="46" ry="19.5" fill="#E2E8F0" stroke="#475569" stroke-width="1.2"/><text x="0.0" y="23.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="10" fill="#0F172A" text-anchor="middle">Start</text></g>
-<g data-box="A"><rect x="-352" y="73" width="346" height="47" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.4"/><text x="-338.0" y="101.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#0F172A">Left work</text></g>
+<g data-box="A"><rect x="-226" y="73" width="220" height="47" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.4"/><text x="-212.0" y="101.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#0F172A">Left work</text></g>
 <g data-box="B"><rect x="6" y="73" width="373" height="47" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.4"/><text x="20.0" y="101.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#0F172A">Right work with a much longer title than the left one</text></g>
-<g data-box="A2"><rect x="-352" y="154" width="346" height="47" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.4"/><text x="-338.0" y="182.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#0F172A">Left follow-up</text></g>
-<g data-box="J"><rect x="-173" y="235" width="346" height="47" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.4"/><text x="-159.0" y="263.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#0F172A">Joined step</text></g>
+<g data-box="A2"><rect x="-226" y="154" width="220" height="47" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.4"/><text x="-212.0" y="182.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#0F172A">Left follow-up</text></g>
+<g data-box="J"><rect x="-110" y="235" width="220" height="47" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.4"/><text x="-96.0" y="263.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#0F172A">Joined step</text></g>
 <g data-box="OUT"><rect x="-33" y="316" width="66" height="36" rx="12" fill="#DCFCE7" stroke="#166534" stroke-width="2"/><text x="0.0" y="338.0" xml:space="preserve" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#0F172A" text-anchor="middle">Done</text></g>
 </svg>
