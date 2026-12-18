@@ -1,19 +1,17 @@
 # Convert a process into ProFlow with an AI assistant
 
-**For ProFlow 0.4.0.** This file is updated together with ProFlow, so the prompt always matches the current file format.
+**For ProFlow 0.5.0.** This file is updated together with ProFlow, so the prompt always matches the current file format.
 
 Use it to turn an existing process (a screenshot, a PDF, a slide or a written description) into a ProFlow file with Copilot or another AI assistant.
 
 ## How to use it
 
-1. Copy the prompt below: on GitHub, use the copy button at the top right of the grey box.
-2. In Copilot, paste the prompt, attach your screenshot or PDF of the process, and send. If your Copilot can create Excel files, you can also attach the ProFlow template and ask for the filled-in file.
-3. On the ProFlow page, press **Download template** and open the file in Excel.
-4. In Excel, on the **Boxes** sheet: select row 2 down to the last example row → right-click → **Delete** (removes the template's example rows). Click cell **A1** and paste Copilot's **Boxes** block (copy button on the block). Do the same on the **Items** sheet with the **Items** block.
-5. On the **Settings** sheet, type Copilot's **Title**, **Version** and **GateNote** values into column B on those rows. Don't paste over the Settings sheet: it holds other settings.
-6. Save the file, open it on the ProFlow page with **Open Excel file**, and fix what is wrong in the editor. Copilot's **Check these** list and the page's own **Drawn, but check these** box show where to look. Then press **Download Excel**.
+1. On the ProFlow page, press **Paste from AI** → **Copy the prompt for Copilot**. (Or copy the prompt below: on GitHub, use the copy button at the top right of the grey box.)
+2. In Copilot, paste the prompt, attach your screenshot or PDF of the process, and send.
+3. Copy Copilot's whole answer, go back to ProFlow → **Paste from AI**, paste it into the box and press **Make the chart**. Tab-separated and Markdown tables both work.
+4. Fix what is wrong in the editor. Copilot's **Check these** list is shown at the top of the editor, and the page's own **Drawn, but check these** box links to each box it is about. Then press **Save**.
 
-If a pasted block lands in one column: **Excel → Data tab → Text to Columns → Delimited → Next → tick Tab → Finish**.
+Without the ProFlow page at hand, the answer also goes into the Excel template: download it under **More → Download the Excel template**, delete the example rows on the **Boxes** and **Items** sheets (select row 2 to the last example row → right-click → **Delete**), click cell **A1** and paste each block, type the **Title**, **Version** and **GateNote** values into column B of the **Settings** sheet, save, and open the file with **Open…**. If a pasted block lands in one column: **Excel → Data tab → Text to Columns → Delimited → Next → tick Tab → Finish**.
 
 ## The prompt
 
@@ -130,4 +128,5 @@ Now convert the process I attach or paste.
 
 - A clear screenshot works better than a photo. For a long process, convert one page at a time and ask Copilot to continue the row numbers and IDs.
 - If your process uses other roles or columns than Lead, Review and Approve, rename the columns afterwards in the ProFlow editor under **Settings → Table columns**.
-- ProFlow draws at most two boxes side by side, so very wide flows may need a little rearranging in the editor.
+- Boxes in the same row sit side by side; more than four makes the chart very wide. Use **Up**, **Down** and **Beside row above / below** in the editor to rearrange without typing row numbers.
+- For a long process pasted in parts, paste each answer, then copy rows across in the editor's **Table rows** tab or in Excel.

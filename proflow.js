@@ -630,6 +630,7 @@
       const blocked = M.boxes.some((b) => b !== s && b !== t && b.col !== "S" && L(b) + 2 < tx && R(b) - 2 > tx && T(b) < T(t) - 2 && B(b) > ya + 2);
       if (!blocked) return null;
       const near = M.boxes.filter((b) => b !== t && b.col !== "S" && T(b) < T(t) - 2 && B(b) > ya + 2);
+      if (!near.length) return null;
       const side = tx >= 0 ? 1 : -1;
       const mine = detours.filter((d) => d.side === side && d.y1 < T(t) && d.y2 > ya);
       let lane = side > 0 ? Math.max(...near.map(R)) + 18 : Math.min(...near.map(L)) - 18;
@@ -766,7 +767,8 @@
       const g = e.s, t = e.t;
       const side = t.x <= g.x ? -1 : 1;
       const nth = farLanes.filter((f) => f.side === side && f.g === g).length;
-      const between = M.boxes.filter((b) => b.y >= T(t) - 1 && b.y <= g.y + 1 && (side < 0 ? b.x <= g.x : b.x >= g.x));
+      const y1 = Math.min(T(t), g.y), y2 = Math.max(B(t), g.y);   // the target may even sit below the gate
+      const between = M.boxes.filter((b) => b.y >= y1 - 1 && b.y <= y2 + 1 && (side < 0 ? b.x <= g.x : b.x >= g.x)).concat([t, g]);
       const room = 22 + (farCount.get(g) > 1 ? textWidth(e.label, 9) + 10 : 0);
       let lane = side < 0 ? Math.min(...between.map(L)) - room : Math.max(...between.map(R)) + room;
       for (const d of detours) if (d.side === side && d.y1 < g.y && d.y2 > T(t)) lane = side < 0 ? Math.min(lane, d.x - 14) : Math.max(lane, d.x + 14);
@@ -1078,5 +1080,5 @@
     return Object.assign(r, { problems: problems.concat(r.issues.map((i) => i.text)), model });
   }
 
-  global.ProFlow = { readXlsx, writeXlsx, buildModel, render, fromXlsx, parseLinks, DEFAULTS, version: "0.4.0" };
+  global.ProFlow = { readXlsx, writeXlsx, buildModel, render, fromXlsx, parseLinks, DEFAULTS, version: "0.5.0" };
 })(typeof window !== "undefined" ? window : globalThis);

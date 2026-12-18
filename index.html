@@ -25,13 +25,48 @@
   #problems { display:none; margin:12px 20px 0; padding:10px 14px; border:1px solid #F59E0B; background:#FFFBEB; border-radius:8px; font-size:13px; }
   #problems ul { margin:6px 0 0 18px; padding:0; }
   #view { padding:16px 20px 40px; }
-  #view.fit svg { max-width:100%; height:auto; }
   #view g[data-box] { cursor:pointer; }
   #view g.sel > :first-child { stroke:var(--sel); stroke-width:3px; }
   #empty { margin:40px auto; max-width:560px; text-align:center; color:var(--muted); border:2px dashed var(--line); border-radius:12px; padding:36px 24px; font-size:14px; line-height:1.5; }
   body.drag #pane { outline:3px dashed var(--accent); outline-offset:-8px; }
   footer { color:var(--muted); font-size:12px; padding:0 20px 20px; }
   input[type=file] { display:none; }
+  #problems li button.go { border:0; background:none; padding:0; color:inherit; text-decoration:underline; cursor:pointer; text-align:left; font-size:13px; }
+  .menu { position:relative; }
+  .menu > summary { list-style:none; font-size:13px; padding:7px 12px; border:1px solid var(--line); border-radius:7px; background:#fff; cursor:pointer; user-select:none; }
+  .menu > summary::-webkit-details-marker { display:none; }
+  .menu > summary::after { content:" ▾"; color:var(--muted); }
+  .menu[open] > summary { background:#F1F5F9; }
+  .menu .pop { position:absolute; z-index:20; top:calc(100% + 4px); left:0; min-width:250px; max-width:360px; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(15,23,42,.14); padding:6px; display:flex; flex-direction:column; gap:2px; }
+  .menu .pop button, .menu .pop a { text-align:left; border:0; border-radius:6px; padding:7px 10px; background:none; width:100%; display:block; color:var(--ink); text-decoration:none; font-size:13px; }
+  .menu .pop button:hover, .menu .pop a:hover { background:#F1F5F9; }
+  .menu .pop small { color:var(--muted); display:block; font-size:11px; }
+  .menu .pop hr { border:0; border-top:1px solid var(--line); margin:4px 0; width:100%; }
+  .menu .pop .row { display:flex; gap:4px; align-items:center; }
+  .menu .pop .row > button:first-child { flex:1; }
+  .menu .pop .del { width:auto; color:#B91C1C; }
+  .menu .pop .cur { background:#EFF6FF; }
+  .menu .pop label { font-size:12px; color:var(--muted); padding:4px 10px; display:flex; gap:6px; align-items:center; }
+  .zoom { display:flex; gap:2px; align-items:center; }
+  .zoom button { padding:7px 9px; }
+  .zoom span { min-width:46px; text-align:center; font-size:12px; color:var(--muted); }
+  #notice { display:none; padding:8px 20px; font-size:13px; background:#EFF6FF; border-bottom:1px solid #BFDBFE; align-items:center; gap:10px; flex-wrap:wrap; }
+  #notice.show { display:flex; }
+  #notice.bad { background:#FEF2F2; border-color:#FCA5A5; }
+  #notice button { padding:4px 10px; font-size:12px; }
+  dialog { border:1px solid var(--line); border-radius:12px; padding:18px 20px; width:min(760px, 94vw); box-shadow:0 20px 50px rgba(15,23,42,.25); }
+  dialog::backdrop { background:rgba(15,23,42,.35); }
+  dialog h2 { margin:0 0 6px; font-size:17px; }
+  dialog p, dialog ol { font-size:13px; color:#334155; margin:6px 0; line-height:1.45; }
+  dialog textarea { width:100%; height:260px; font:12px/1.4 Consolas, monospace; border:1px solid var(--line); border-radius:8px; padding:8px; margin:6px 0; }
+  dialog .acts { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; align-items:center; }
+  dialog .acts .grow { flex:1; }
+  .err { color:#B91C1C; font-size:13px; }
+  @media print {
+    header, .bar, #notice, #editor, #problems, footer, dialog { display:none !important; }
+    body, main, #pane { display:block; height:auto; overflow:visible; }
+    #view { padding:0; }
+  }
 
   /* editor panel */
   #editor { width:540px; min-width:320px; max-width:75vw; resize:horizontal; overflow:auto; border-right:1px solid var(--line); background:#fff; font-size:13px; }
@@ -41,6 +76,19 @@
   #editor button.x { color:#B91C1C; }
   #editor button.danger { color:#B91C1C; border-color:#FCA5A5; }
   #editor button.link { border:0; background:none; text-decoration:underline; padding:0; color:inherit; }
+  .ed-move, .ed-find, .ed-filter { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin:4px 0 8px; }
+  .ed-find, .ed-filter { padding:8px 14px 0; margin:0; }
+  .ed-find input:not([type=checkbox]) { flex:1 1 120px; }
+  .ed-grid { margin:10px 14px 20px; }
+  .ed-grid select.boxsel { width:64px; }
+  #editor input.hit { background:#FEF08A; }
+  .ed-rule { border:1px solid var(--line); border-radius:8px; padding:6px 8px; display:flex; flex-direction:column; gap:5px; width:100%; }
+  .ed-check { display:flex; gap:6px; align-items:center; margin:8px 0; font-weight:bold; font-size:12px; }
+  .ed-check small { font-weight:normal; }
+  #editor input.letter { width:52px; flex:0 0 52px; }
+  #editor input[type=color] { width:44px; height:28px; padding:2px; flex:0 0 44px; }
+  .ed-cols .ed-link select { flex:0 1 190px; }
+  .ed-settings p { margin:4px 0; }
   #editor h3 { font-size:13px; margin:16px 14px 6px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); }
   #editor input, #editor select, #editor textarea { font:inherit; font-size:13px; padding:5px 7px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); min-width:0; }
   #editor textarea { width:100%; resize:vertical; }
@@ -53,7 +101,7 @@
   .ed-tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
   .ed-status { font-size:11.5px; color:var(--muted); padding:6px 14px 0; }
   .ed-status.dirty { color:#B45309; }
-  .ed-msg { margin:8px 14px 0; padding:8px 10px; background:#FEF2F2; border:1px solid #FCA5A5; border-radius:6px; }
+  .ed-msg { margin:8px 14px 0; padding:8px 10px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:6px; }
   .ed-add { display:flex; flex-wrap:wrap; gap:5px; align-items:center; padding:10px 14px; }
   .ed-list { margin:0 14px; max-height:34vh; overflow:auto; border:1px solid var(--line); border-radius:8px; }
   .ed-list table { width:100%; border-collapse:collapse; }
@@ -107,27 +155,58 @@
 </header>
 <div class="bar">
   <button id="new" class="primary">New chart</button>
-  <label class="btn" for="file">Open Excel file</label>
+  <button id="open" title="Open an Excel file made with ProFlow or the template (or drop it on the page)">Open…</button>
   <input id="file" type="file" accept=".xlsx">
-  <button id="example">Load example</button>
-  <a class="btn" id="template" href="template/ProFlow_Template.xlsx" download>Download template</a>
+  <button id="paste" title="Make a chart from Copilot's answer">Paste from AI</button>
+  <details class="menu" id="recent"><summary title="Charts this browser keeps">Recent</summary><div class="pop"></div></details>
   <span class="sep"></span>
-  <button id="xlsx" disabled title="Save the chart as an Excel file you can open here again">Download Excel</button>
-  <button id="svg" disabled>Download SVG</button>
-  <button id="png" disabled>Download PNG</button>
+  <button id="save" disabled title="Save (Ctrl+S)">Save</button>
+  <button id="saveas" disabled title="Save as a new file (Ctrl+Shift+S)">Save as…</button>
+  <details class="menu" id="export"><summary>Export</summary><div class="pop">
+    <button id="copy">Copy image <small>Paste into PowerPoint, Teams, an e-mail or Koll365</small></button>
+    <button id="png">Download PNG</button>
+    <button id="svg">Download SVG <small>Sharp at any size</small></button>
+    <hr>
+    <label>Page <select id="page"><option value="A4">A4</option><option value="A3" selected>A3</option></select> fitted to one page</label>
+    <button id="print">Print / PDF…</button>
+  </div></details>
   <span class="sep"></span>
-  <button id="zoom" disabled>Actual size</button>
-  <button id="reload" disabled title="Read the same file again after saving it in Excel">Reload file</button>
+  <div class="zoom">
+    <button id="zout" title="Zoom out (Ctrl+scroll)">−</button>
+    <span id="zlevel">Fit</span>
+    <button id="zin" title="Zoom in (Ctrl+scroll)">+</button>
+    <button id="zfit" title="Fit the chart to the width">Fit</button>
+  </div>
+  <span class="sep"></span>
+  <details class="menu" id="more"><summary>More</summary><div class="pop">
+    <button id="example">Load the example</button>
+    <a class="btn" id="template" href="template/ProFlow_Template.xlsx" download>Download the Excel template</a>
+    <button id="reload" disabled>Reload the file <small>After saving it in Excel</small></button>
+    <hr>
+    <a id="single" href="dist/ProFlow.html" download="ProFlow.html">Download ProFlow as one file <small>Works offline, e.g. from SharePoint or your desktop</small></a>
+    <a href="https://github.com/andb0p/proflow#readme" target="_blank" rel="noopener">How to use ProFlow</a>
+  </div></details>
   <button id="toggle" title="Show or hide the editor">Hide editor</button>
 </div>
+<div id="notice"></div>
 <main>
   <aside id="editor"></aside>
   <section id="pane">
     <div id="problems"></div>
-    <div id="view" class="fit"><div id="empty">Start a <b>new chart</b>, open or drop an <b>.xlsx</b> file made from the ProFlow template,<br>or try the example.</div></div>
+    <div id="view"><div id="empty">Start a <b>new chart</b>, open or drop an <b>.xlsx</b> file made with ProFlow,<br><b>paste</b> an answer from Copilot, or try the example under More.</div></div>
     <footer>ProFlow is open source (MIT). No data leaves this page: there are no external scripts, fonts or requests. Your draft is kept only in this browser.</footer>
   </section>
 </main>
+<dialog id="pastebox">
+  <h2>Make a chart from Copilot's answer</h2>
+  <ol>
+    <li><button id="copyprompt" type="button">Copy the prompt for Copilot</button> <span id="promptmsg" class="muted"></span></li>
+    <li>In Copilot, paste the prompt, attach a screenshot or PDF of the process, and send.</li>
+    <li>Copy Copilot's whole answer and paste it below.</li>
+  </ol>
+  <textarea id="pastetext" placeholder="Paste Copilot's whole answer here: the Boxes and Items tables, the settings and the Check these list."></textarea>
+  <div class="acts"><span id="pasteerr" class="err grow"></span><button id="pastecancel" type="button">Cancel</button><button id="pasteok" class="primary" type="button">Make the chart</button></div>
+</dialog>
 <script src="proflow.js"></script>
 <script src="editor.js"></script>
 <script src="app.js"></script>
