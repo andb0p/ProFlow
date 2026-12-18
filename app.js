@@ -312,14 +312,14 @@
   $("open").addEventListener("click", pickAndOpen);
   $("file").addEventListener("change", (e) => { openFile(e.target.files[0], null); e.target.value = ""; });
   $("example").addEventListener("click", async () => {
+    const embedded = window.PROFLOW_FILES && window.PROFLOW_FILES.example;   // the one-file version carries its own copy
+    if (embedded) { lastFile = null; await load(Uint8Array.from(atob(embedded), (c) => c.charCodeAt(0)).buffer, "", null); return; }
     try {
       const r = await fetch("examples/ProFlow_Example.xlsx");
       if (!r.ok) throw new Error("not found");
       lastFile = null;
       await load(await r.arrayBuffer(), "", null);
     } catch (e) {
-      const embedded = window.PROFLOW_FILES && window.PROFLOW_FILES.example;
-      if (embedded) { lastFile = null; await load(Uint8Array.from(atob(embedded), (c) => c.charCodeAt(0)).buffer, "", null); return; }
       notice('The example could not be loaded here. Open <b>examples/ProFlow_Example.xlsx</b> with Open…, or use the ProFlow web page.', { bad: true });
     }
   });

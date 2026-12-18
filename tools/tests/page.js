@@ -161,7 +161,7 @@ const STANDINS = () => {
     const s = window.__t.saved[1];
     window.__t.nextOpen = window.__fakeHandle(s.name, new Uint8Array(s.bytes));
   });
-  await page.click("#open"); await wait(600);
+  await page.click("#open"); await wait(600);   // the stand-in picker hands over the saved bytes
   check(clean(await svg()) === chartNow, "the saved file opens as the identical chart");
   // a file opened from disk asks once before it is written over
   await page.click('g[data-box="P1"]'); await page.locator(".ed-detail textarea").first().fill("1  Changed after open"); await wait(300);
@@ -219,6 +219,29 @@ const STANDINS = () => {
   await page.setViewportSize({ width: 390, height: 844 }); await wait(300);
   check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 400, "no sideways page scroll on a phone", await page.evaluate(() => document.documentElement.scrollWidth));
   await shot("6-phone");
+
+  // a browser without the file pickers (Firefox, Safari), with a draft left by version 0.4
+  const ctx2 = await browser.newContext({ acceptDownloads: true });
+  await serve(ctx2);
+  await ctx2.addInitScript(() => {
+    delete window.showSaveFilePicker; delete window.showOpenFilePicker;
+    if (!localStorage.getItem("proflow.drafts.v2")) {
+      const box = (ID, Type, Label, Row, Next) => ({ ID, Type, Label, Row, Column: "C", Next, "If no": "", Note: "" });
+      localStorage.setItem("proflow.draft.v1", JSON.stringify({ t: Date.now(), dirty: true, st: {
+        settings: [{ key: "Title", value: "Old draft" }], boxHead: ["ID", "Type", "Label", "Row", "Column", "Next", "If no", "Note"],
+        boxes: [box("IN", "Start", "Start", "1", "P1"), box("P1", "Step", "From version 0.4", "2", "OUT"), box("OUT", "End", "Done", "3", "")],
+        itemHead: ["Box", "Deliverable"], items: [], extra: [], order: ["Settings", "Boxes", "Items"] } }));
+    }
+  });
+  const p2 = await ctx2.newPage();
+  p2.on("pageerror", (e) => errors.push("p2 " + e.message));
+  await p2.goto(BASE); await p2.waitForTimeout(500);
+  check((await p2.evaluate(() => (document.querySelector("#view svg") || {}).outerHTML || "")).includes("From version 0.4"), "a draft kept by version 0.4 comes back");
+  const [dl] = await Promise.all([p2.waitForEvent("download"), p2.click("#save")]);
+  check(dl.suggestedFilename() === "Old_draft.xlsx", "without file pickers, Save downloads the file", dl.suggestedFilename());
+  const dlPath = path.join(require("os").tmpdir(), "proflow-dl.xlsx"); await dl.saveAs(dlPath);
+  await p2.setInputFiles("#file", dlPath); await p2.waitForTimeout(500);
+  check((await p2.evaluate(() => (document.querySelector("#view svg") || {}).outerHTML || "")).includes("From version 0.4"), "the downloaded file opens again");
 
   check(errors.length === 0, "no errors in the browser console", errors);
   await browser.close();

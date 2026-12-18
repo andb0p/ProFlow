@@ -1,0 +1,2745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Nothing is loaded from other sites and nothing is sent anywhere: the page may only use its own files. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'sha256-TFH5GW7vKAslv15itW9WBTHnwoK+jBZBLGO8tK7QVN4=' 'sha256-VZR60sf2caPLyJZFgkQEL1yfpPKHr2GdJF3+3VYS4Jk=' 'sha256-ShuRh5qhN8Ccd5kB6rX6Bn+88g0FgX7jHcBJ8RFD5aQ=' 'sha256-W0DoGLHWz78RAQNuJioG3Lk7rQi7GACyJ1TR0ysL/Bw='; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ProFlow - process flowcharts in the browser (one file)</title>
+<style>
+  :root { --ink:#0F172A; --muted:#64748B; --line:#CBD5E1; --bg:#F8FAFC; --accent:#A16207; --sel:#2563EB; }
+  * { box-sizing: border-box; }
+  html, body { height:100%; }
+  body { margin:0; font-family: Arial, Helvetica, sans-serif; color:var(--ink); background:#fff; display:flex; flex-direction:column; }
+  header { padding:14px 20px 10px; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; }
+  header h1 { font-size:20px; margin:0; letter-spacing:.2px; }
+  header h1 span { color:var(--accent); }
+  header p { margin:0; color:var(--muted); font-size:13px; flex:1 1 280px; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; padding:10px 20px; border-bottom:1px solid var(--line); background:var(--bg); align-items:center; }
+  button, .btn { font:inherit; font-size:13px; padding:7px 12px; border:1px solid var(--line); border-radius:7px; background:#fff; color:var(--ink); cursor:pointer; text-decoration:none; }
+  button.primary, .btn.primary { background:#FEF3C7; border-color:var(--accent); }
+  button:disabled { opacity:.45; cursor:default; }
+  .sep { width:1px; height:22px; background:var(--line); margin:0 4px; }
+  main { flex:1; display:flex; min-height:0; }
+  #pane { flex:1; min-width:0; overflow:auto; }
+  #problems { display:none; margin:12px 20px 0; padding:10px 14px; border:1px solid #F59E0B; background:#FFFBEB; border-radius:8px; font-size:13px; }
+  #problems ul { margin:6px 0 0 18px; padding:0; }
+  #view { padding:16px 20px 40px; }
+  #view g[data-box] { cursor:pointer; }
+  #view g.sel > :first-child { stroke:var(--sel); stroke-width:3px; }
+  #empty { margin:40px auto; max-width:560px; text-align:center; color:var(--muted); border:2px dashed var(--line); border-radius:12px; padding:36px 24px; font-size:14px; line-height:1.5; }
+  body.drag #pane { outline:3px dashed var(--accent); outline-offset:-8px; }
+  footer { color:var(--muted); font-size:12px; padding:0 20px 20px; }
+  input[type=file] { display:none; }
+  #problems li button.go { border:0; background:none; padding:0; color:inherit; text-decoration:underline; cursor:pointer; text-align:left; font-size:13px; }
+  .menu { position:relative; }
+  .menu > summary { list-style:none; font-size:13px; padding:7px 12px; border:1px solid var(--line); border-radius:7px; background:#fff; cursor:pointer; user-select:none; }
+  .menu > summary::-webkit-details-marker { display:none; }
+  .menu > summary::after { content:" ▾"; color:var(--muted); }
+  .menu[open] > summary { background:#F1F5F9; }
+  .menu .pop { position:absolute; z-index:20; top:calc(100% + 4px); left:0; min-width:250px; max-width:360px; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(15,23,42,.14); padding:6px; display:flex; flex-direction:column; gap:2px; }
+  .menu .pop button, .menu .pop a { text-align:left; border:0; border-radius:6px; padding:7px 10px; background:none; width:100%; display:block; color:var(--ink); text-decoration:none; font-size:13px; }
+  .menu .pop button:hover, .menu .pop a:hover { background:#F1F5F9; }
+  .menu .pop small { color:var(--muted); display:block; font-size:11px; }
+  .menu .pop hr { border:0; border-top:1px solid var(--line); margin:4px 0; width:100%; }
+  .menu .pop .row { display:flex; gap:4px; align-items:center; }
+  .menu .pop .row > button:first-child { flex:1; }
+  .menu .pop .del { width:auto; color:#B91C1C; }
+  .menu .pop .cur { background:#EFF6FF; }
+  .menu .pop label { font-size:12px; color:var(--muted); padding:4px 10px; display:flex; gap:6px; align-items:center; }
+  .zoom { display:flex; gap:2px; align-items:center; }
+  .zoom button { padding:7px 9px; }
+  .zoom span { min-width:46px; text-align:center; font-size:12px; color:var(--muted); }
+  #notice { display:none; padding:8px 20px; font-size:13px; background:#EFF6FF; border-bottom:1px solid #BFDBFE; align-items:center; gap:10px; flex-wrap:wrap; }
+  #notice.show { display:flex; }
+  #notice.bad { background:#FEF2F2; border-color:#FCA5A5; }
+  #notice button { padding:4px 10px; font-size:12px; }
+  dialog { border:1px solid var(--line); border-radius:12px; padding:18px 20px; width:min(760px, 94vw); box-shadow:0 20px 50px rgba(15,23,42,.25); }
+  dialog::backdrop { background:rgba(15,23,42,.35); }
+  dialog h2 { margin:0 0 6px; font-size:17px; }
+  dialog p, dialog ol { font-size:13px; color:#334155; margin:6px 0; line-height:1.45; }
+  dialog textarea { width:100%; height:260px; font:12px/1.4 Consolas, monospace; border:1px solid var(--line); border-radius:8px; padding:8px; margin:6px 0; }
+  dialog .acts { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; align-items:center; }
+  dialog .acts .grow { flex:1; }
+  .err { color:#B91C1C; font-size:13px; }
+  @media print {
+    header, .bar, #notice, #editor, #problems, footer, dialog { display:none !important; }
+    body, main, #pane { display:block; height:auto; overflow:visible; }
+    #view { padding:0; }
+  }
+
+  /* editor panel */
+  #editor { width:540px; min-width:320px; max-width:75vw; resize:horizontal; overflow:auto; border-right:1px solid var(--line); background:#fff; font-size:13px; }
+  body.noedit #editor { display:none; }
+  #editor button { padding:5px 10px; }
+  #editor button.small { padding:3px 8px; font-size:12px; }
+  #editor button.x { color:#B91C1C; }
+  #editor button.danger { color:#B91C1C; border-color:#FCA5A5; }
+  #editor button.link { border:0; background:none; text-decoration:underline; padding:0; color:inherit; }
+  .ed-move, .ed-find, .ed-filter { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin:4px 0 8px; }
+  .ed-find, .ed-filter { padding:8px 14px 0; margin:0; }
+  .ed-find input:not([type=checkbox]) { flex:1 1 120px; }
+  .ed-grid { margin:10px 14px 20px; }
+  .ed-grid select.boxsel { width:64px; }
+  #editor input.hit { background:#FEF08A; }
+  .ed-rule { border:1px solid var(--line); border-radius:8px; padding:6px 8px; display:flex; flex-direction:column; gap:5px; width:100%; }
+  .ed-check { display:flex; gap:6px; align-items:center; margin:8px 0; font-weight:bold; font-size:12px; }
+  .ed-check small { font-weight:normal; }
+  #editor input.letter { width:52px; flex:0 0 52px; }
+  #editor input[type=color] { width:44px; height:28px; padding:2px; flex:0 0 44px; }
+  .ed-cols .ed-link select { flex:0 1 190px; }
+  .ed-settings p { margin:4px 0; }
+  #editor h3 { font-size:13px; margin:16px 14px 6px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); }
+  #editor input, #editor select, #editor textarea { font:inherit; font-size:13px; padding:5px 7px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); min-width:0; }
+  #editor textarea { width:100%; resize:vertical; }
+  #editor input:focus, #editor select:focus, #editor textarea:focus { outline:2px solid #FDE68A; border-color:var(--accent); }
+  .muted { color:var(--muted); }
+  .pad { margin:6px 14px; }
+  .grow { flex:1; }
+  .ed-empty { padding:30px 20px; text-align:center; color:var(--muted); line-height:1.5; }
+  .ed-tabs { display:flex; gap:6px; align-items:center; padding:10px 14px; border-bottom:1px solid var(--line); position:sticky; top:0; background:#fff; z-index:2; }
+  .ed-tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .ed-status { font-size:11.5px; color:var(--muted); padding:6px 14px 0; }
+  .ed-status.dirty { color:#B45309; }
+  .ed-msg { margin:8px 14px 0; padding:8px 10px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:6px; }
+  .ed-add { display:flex; flex-wrap:wrap; gap:5px; align-items:center; padding:10px 14px; }
+  .ed-list { margin:0 14px; max-height:34vh; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  .ed-list table { width:100%; border-collapse:collapse; }
+  .ed-list th { position:sticky; top:0; background:var(--bg); text-align:left; font-size:11px; color:var(--muted); font-weight:normal; padding:5px 8px; border-bottom:1px solid var(--line); }
+  .ed-list td { padding:5px 8px; border-bottom:1px solid #EEF2F6; white-space:nowrap; }
+  .ed-list td:last-child { white-space:normal; width:100%; }
+  .ed-list tr { cursor:pointer; }
+  .ed-list tr:hover td { background:#F1F5F9; }
+  .ed-list tr.sel td { background:#DBEAFE; }
+  .badge { display:inline-block; font-size:11px; padding:1px 6px; border-radius:9px; background:#F8FAFC; border:1px solid #94A3B8; }
+  .t-gate .badge, button.t-gate { background:#FEF3C7; border-color:#A16207; }
+  .t-wait .badge, button.t-wait { background:#F3E8FF; border-color:#7C3AED; border-style:dashed; }
+  .t-start .badge, button.t-start { background:#E2E8F0; }
+  .t-end .badge, button.t-end { background:#DCFCE7; border-color:#166534; }
+  .t-other .badge, button.t-other { background:#F1F5F9; border-style:dashed; }
+  .ed-detail { margin:12px 14px 20px; border:1px solid var(--line); border-left:4px solid #475569; border-radius:8px; padding:10px 12px; }
+  .ed-detail.t-gate { border-left-color:#A16207; } .ed-detail.t-wait { border-left-color:#7C3AED; } .ed-detail.t-end { border-left-color:#166534; }
+  .ed-head { display:flex; gap:6px; align-items:center; margin-bottom:6px; }
+  .ed-row { display:flex; flex-wrap:wrap; gap:8px; }
+  .ed-row .ed-field { flex:1 1 90px; }
+  .ed-row input.id { width:100%; } .ed-row input.num { width:100%; } .ed-row select { width:100%; }
+  .ed-field { display:block; margin:8px 0; }
+  .ed-field .lbl { display:block; font-weight:bold; font-size:12px; margin-bottom:3px; }
+  .ed-field .lbl small { font-weight:normal; color:var(--muted); margin-left:6px; }
+  .ed-field > input { width:100%; }
+  .ed-links { display:flex; flex-direction:column; gap:5px; align-items:flex-start; }
+  .ed-link { display:flex; gap:5px; align-items:center; width:100%; }
+  .ed-link select { flex:1 1 50%; } .ed-link input:not([type=checkbox]) { flex:1 1 40%; }
+  .ed-link .arrow { color:var(--muted); }
+  .ed-link .after { font-size:11px; color:var(--muted); white-space:nowrap; display:flex; gap:3px; align-items:center; }
+  .ed-items { overflow-x:auto; border:1px solid var(--line); border-radius:6px; margin-bottom:6px; }
+  .ed-items table { border-collapse:collapse; }
+  .ed-items th { background:#E2E8F0; font-size:11px; text-align:left; padding:4px 5px; white-space:nowrap; }
+  .ed-items td { padding:3px; border-top:1px solid #EEF2F6; }
+  .ed-items input { width:110px; } .ed-items input.name { width:190px; } .ed-items input.chap { width:170px; }
+  .ed-items select.stage { width:52px; }
+  .ed-items td.acts { white-space:nowrap; }
+  .ed-settings { padding:0 14px; }
+  .ed-cols { padding:0 14px 20px; display:flex; flex-direction:column; gap:5px; align-items:flex-start; }
+  .warn { color:#B45309; }
+  @media (max-width: 860px) {
+    main { flex-direction:column; }
+    #editor { width:auto; max-width:none; resize:vertical; height:55vh; border-right:0; border-bottom:1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pro<span>Flow</span></h1>
+  <p>Process flowcharts, built on this page or from an Excel file. Everything runs in your browser - nothing is uploaded.</p>
+</header>
+<div class="bar">
+  <button id="new" class="primary">New chart</button>
+  <button id="open" title="Open an Excel file made with ProFlow or the template (or drop it on the page)">Open…</button>
+  <input id="file" type="file" accept=".xlsx">
+  <button id="paste" title="Make a chart from Copilot's answer">Paste from AI</button>
+  <details class="menu" id="recent"><summary title="Charts this browser keeps">Recent</summary><div class="pop"></div></details>
+  <span class="sep"></span>
+  <button id="save" disabled title="Save (Ctrl+S)">Save</button>
+  <button id="saveas" disabled title="Save as a new file (Ctrl+Shift+S)">Save as…</button>
+  <details class="menu" id="export"><summary>Export</summary><div class="pop">
+    <button id="copy">Copy image <small>Paste into PowerPoint, Teams, an e-mail or Koll365</small></button>
+    <button id="png">Download PNG</button>
+    <button id="svg">Download SVG <small>Sharp at any size</small></button>
+    <hr>
+    <label>Page <select id="page"><option value="A4">A4</option><option value="A3" selected>A3</option></select> fitted to one page</label>
+    <button id="print">Print / PDF…</button>
+  </div></details>
+  <span class="sep"></span>
+  <div class="zoom">
+    <button id="zout" title="Zoom out (Ctrl+scroll)">−</button>
+    <span id="zlevel">Fit</span>
+    <button id="zin" title="Zoom in (Ctrl+scroll)">+</button>
+    <button id="zfit" title="Fit the chart to the width">Fit</button>
+  </div>
+  <span class="sep"></span>
+  <details class="menu" id="more"><summary>More</summary><div class="pop">
+    <button id="example">Load the example</button>
+    <a class="btn" id="template" href="template/ProFlow_Template.xlsx" download>Download the Excel template</a>
+    <button id="reload" disabled>Reload the file <small>After saving it in Excel</small></button>
+    <hr>
+    <a id="single" href="dist/ProFlow.html" download="ProFlow.html">Download ProFlow as one file <small>Works offline, e.g. from SharePoint or your desktop</small></a>
+    <a href="https://github.com/andb0p/proflow#readme" target="_blank" rel="noopener">How to use ProFlow</a>
+  </div></details>
+  <button id="toggle" title="Show or hide the editor">Hide editor</button>
+</div>
+<div id="notice"></div>
+<main>
+  <aside id="editor"></aside>
+  <section id="pane">
+    <div id="problems"></div>
+    <div id="view"><div id="empty">Start a <b>new chart</b>, open or drop an <b>.xlsx</b> file made with ProFlow,<br><b>paste</b> an answer from Copilot, or try the example under More.</div></div>
+    <footer>ProFlow is open source (MIT). No data leaves this page: there are no external scripts, fonts or requests. Your draft is kept only in this browser.</footer>
+  </section>
+</main>
+<dialog id="pastebox">
+  <h2>Make a chart from Copilot's answer</h2>
+  <ol>
+    <li><button id="copyprompt" type="button">Copy the prompt for Copilot</button> <span id="promptmsg" class="muted"></span></li>
+    <li>In Copilot, paste the prompt, attach a screenshot or PDF of the process, and send.</li>
+    <li>Copy Copilot's whole answer and paste it below.</li>
+  </ol>
+  <textarea id="pastetext" placeholder="Paste Copilot's whole answer here: the Boxes and Items tables, the settings and the Check these list."></textarea>
+  <div class="acts"><span id="pasteerr" class="err grow"></span><button id="pastecancel" type="button">Cancel</button><button id="pasteok" class="primary" type="button">Make the chart</button></div>
+</dialog>
+<script>window.PROFLOW_FILES = {"example": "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", "template": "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", "prompt": "You are converting a process (a picture, PDF, slide or text that I attach or paste) into a ProFlow file. ProFlow is a browser tool that draws a process flowchart from three tables in an Excel file: Boxes, Items and Settings. You do not draw anything. You fill in the tables, and ProFlow places the boxes and draws the arrows from them.\n\nWork in this order:\n1. Read the whole source. List every box (activity, decision, waiting time, start, end, work in another process) and every arrow between them, with arrow labels such as Yes or No.\n2. Turn them into ProFlow rows with the rules below.\n3. Answer in the format under WHAT TO GIVE BACK.\nDo not invent steps, roles or deliverables that are not in the source. If something is unclear, make the simplest reasonable choice and list it under \"Check these\".\n\nBOXES TABLE\nOne row per box, with these 8 columns in this order:\nID, Type, Label, Row, Column, Next, If no, Note\n\nID: a short unique name without spaces, semicolons or brackets. Use IN for the start, P1, P2... for steps, G1, G2... for decisions, W1, W2... for waits, OUT for the end (OUT1, OUT2... if there are several) and X1, X2... for other processes.\n\nType: exactly one of these words:\n- Start: where the process begins (trigger, inputs).\n- Step: an activity or phase where work is done. Only Step boxes can have a table of deliverables (see ITEMS TABLE).\n- Gate: a decision, review or approval point. Write the label as a question, e.g. \"Design approved?\".\n- Wait: calendar time when nobody works on it (delivery, lead time, curing). Start the label with \"WAIT: \" and put the duration in Note.\n- End: where the process ends (output, handover).\n- Other: work done in another process or by another department, which this process hands over to or waits for. Always use Column S for it.\n\nLabel: the text in the box, kept short. Keep the source's numbering for steps if it has one, with two spaces after the number, e.g. \"2a  Packaging\".\n\nRow: a whole number for the vertical position, 1 at the top. Follow the main flow downwards and give every box the next row number. Only boxes that run in parallel share a row. Boxes that follow each other never share a row.\n\nColumn: where the box sits in its row.\n- C: the main line, the usual choice.\n- L and R: parallel boxes. All boxes in one row are drawn side by side, ordered left to right by Column (L, then C, then R) and then by their order in your table. Two parallel branches: L and R. Three: L, C and R. Four: L, L, R and R.\n- An L or R box alone in its row continues the branch above it: it lines up under the box it comes from.\n- S: an Other box, drawn left of the whole flow. Give it the row of the box it connects to.\nFour boxes side by side is the most that stays easy to read. With more parallel branches, say so under \"Check these\".\n\nNext: the arrows out of the box, written as ID or ID [label]. Several arrows: separate them with a semicolon, e.g. P3 [Yes]; P4 [Yes]. An arrow to a box in an earlier row is drawn as a loop back, e.g. from the end back to the first step for the next round; write it in Next as well. An End box usually has an empty Next.\n\nIf no: only for a Gate: the rework arrow back to the box that must be redone when the answer is no, written like Next, e.g. P1 [No: adjust recipe]. Leave the label out to use the default \"No: rework\". If the No path goes forward to a different path instead of back, write it in Next with a label, e.g. P5 [No], and leave If no empty.\n\nNote:\n- Step: a short description shown in italics under the title. Start a line with \"- \" to make a bullet.\n- Gate: who decides, e.g. \"Project manager decides\".\n- Wait: the duration, e.g. \"About 2 weeks\".\n- End or Other: a short line under the label.\n- Start: leave empty (it is not shown).\nLeave Note empty when the source says nothing.\n\nCheck before you answer: every ID used in Next or If no exists in the ID column; every box except an End has an arrow out; every box except the Start has an arrow in.\n\nITEMS TABLE\nThe rows of the table drawn inside a Step: the deliverables, documents or tasks of that step, and who does what. Use exactly these 10 columns in this order:\nBox, Prelim, Release, Deliverable, Lead, Review, Approve, Time, Chapters, Pointer\n\n- Box: the ID of the Step the row belongs to. Rows are shown in the order you list them.\n- Prelim, Release: one stage letter each (A, B, C, D or P): the stage when the deliverable is preliminary and when it is released. Leave empty unless the source gives stages.\n- Deliverable: the name of the deliverable or task.\n- Lead, Review, Approve: roles, not people's names. Join several roles with \" + \".\n- Time: effort, if the source gives it.\n- Chapters: the parts of the deliverable, separated by \" | \", e.g. 1 Scope | 2 Design | 3 Tests.\n- Pointer: if the work is done in another process, its owner, e.g. \"Quality team\". The row is then drawn grey; leave the role columns empty.\nA step with no deliverables in the source gets no item rows. Do not make any up.\n\nSETTINGS\nOnly these three, and only what you know:\n- Title: the name of the process.\n- Version: the version of the source, e.g. v1.\n- GateNote: a line shown under every gate, only if one role makes all the decisions, e.g. \"Line manager decides\".\n\nWHAT TO GIVE BACK\nGive exactly these four parts, in this order, and nothing else:\n1. Boxes: the Boxes table, header row first, as tab-separated text in one code block.\n2. Items: the Items table in the same way. If there are no items, give only the header row.\n3. Settings: one line each for Title, Version and GateNote, written as the key, a tab and the value, in one code block.\n4. Check these: a short list of the choices you were unsure about, and anything in the source that the tables cannot show.\nPut a real tab character between columns, never spaces or the | character, so the block pastes straight into Excel cells. An empty cell is nothing between two tabs. Put nothing else in the code blocks.\nIf you can create Excel files and I attached the ProFlow template, you may fill in its Boxes, Items and Settings sheets instead and give me the file. Keep the sheet names and header rows exactly as they are, and still give \"Check these\".\n\nEXAMPLE\nSource, described in words: \"A bakery's new product idea goes to 1 Recipe development (trial batches 1-3 in the test kitchen). The baker writes the recipe card (ingredients, method, allergens), checked by the head baker; the food safety consultant provides the nutrition label. A taste panel decides: if no, adjust the recipe; if yes, 2 Ingredients order, then wait about two weeks for delivery. The shop manager checks the delivery: if it is wrong, reorder; if it is right, 3a Packaging and 3b Staff training run in parallel. When both are done: ready for the shops? If no, redo packaging and training; if yes, launch in the shops. Next season starts again with recipe development.\"\n\nBoxes:\nID\tType\tLabel\tRow\tColumn\tNext\tIf no\tNote\nIN\tStart\tNew product idea\t1\tC\tP1\t\t\nP1\tStep\t1  Recipe development\t2\tC\tG1\t\tTrial batches 1-3 in the test kitchen\nG1\tGate\tTaste panel approved?\t3\tC\tP2 [Yes]\tP1 [No: adjust recipe]\t\nP2\tStep\t2  Ingredients order\t4\tC\tW1\t\t\nW1\tWait\tWAIT: ingredient delivery\t5\tC\tG2\t\tAbout 2 weeks\nG2\tGate\tDelivery complete and correct?\t6\tC\tP3 [Yes]; P4 [Yes]\tP2 [No: reorder]\tShop manager decides\nP3\tStep\t3a  Packaging\t7\tL\tG3\t\t\nP4\tStep\t3b  Staff training\t7\tR\tG3\t\t\nG3\tGate\tReady for the shops?\t8\tC\tOUT [Yes]\tP3; P4\t\nOUT\tEnd\tLaunch in the shops\t9\tC\tP1 [Next season]\t\t\n\nItems:\nBox\tPrelim\tRelease\tDeliverable\tLead\tReview\tApprove\tTime\tChapters\tPointer\nP1\t\t\tRecipe card\tBaker\tHead baker\t\t\t1 Ingredients | 2 Method | 3 Allergens\t\nP1\t\t\tNutrition label\t\t\t\t\t\tFood safety consultant\n\nSettings:\nTitle\tSeasonal product launch\nVersion\tv1\nGateNote\t\n\nCheck these:\n- The source names no roles for the gates, so only G2 has a note.\n- 3a and 3b have no deliverables in the source, so they have no item rows.\n\nNow convert the process I attach or paste."};</script>
+<script>/*
+ * ProFlow - process flowcharts from an Excel file, drawn in the browser.
+ * No dependencies, no network requests: the file is read and drawn locally.
+ * MIT licence.
+ *
+ * Sections:
+ *   1. Reading .xlsx files (zip + XML, using the browser's own decompression)
+ *  1b. Writing .xlsx files (for the editor's Excel download)
+ *   2. Turning the sheets into a model (settings, boxes, items, edges)
+ *   3. Measuring and sizing boxes
+ *   4. Layout (rows, columns, one fixed vertical gap)
+ *   5. Routing arrows (flow, joins, splits, rework, loops)
+ *   6. Drawing SVG
+ */
+(function (global) {
+  "use strict";
+
+  /* ------------------------------------------------------------------ */
+  /* 1. Reading .xlsx                                                     */
+  /* ------------------------------------------------------------------ */
+
+  async function inflateRaw(bytes) {
+    const ds = new DecompressionStream("deflate-raw");
+    const out = new Response(new Blob([bytes]).stream().pipeThrough(ds));
+    return new Uint8Array(await out.arrayBuffer());
+  }
+
+  async function unzip(buffer) {
+    const u8 = new Uint8Array(buffer);
+    const dv = new DataView(buffer);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("This is not an .xlsx file (no zip directory found).");
+    const count = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    const files = {};
+    const dec = new TextDecoder();
+    for (let k = 0; k < count; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true);
+      const csize = dv.getUint32(p + 20, true);
+      const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+      const local = dv.getUint32(p + 42, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+      const lnlen = dv.getUint16(local + 26, true), lelen = dv.getUint16(local + 28, true);
+      const start = local + 30 + lnlen + lelen;
+      files[name] = { method, data: u8.subarray(start, start + csize) };
+      p += 46 + nlen + elen + clen;
+    }
+    return {
+      has: (n) => n in files,
+      text: async (n) => {
+        const f = files[n];
+        if (!f) return null;
+        const raw = f.method === 0 ? f.data : await inflateRaw(f.data);
+        return dec.decode(raw);
+      },
+    };
+  }
+
+  const xml = (s) => new DOMParser().parseFromString(s, "application/xml");
+  const tags = (node, name) => Array.from(node.getElementsByTagNameNS("*", name));
+  const colIndex = (ref) => {
+    const letters = ref.replace(/[0-9]/g, "");
+    let n = 0;
+    for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
+    return n - 1;
+  };
+
+  /** Returns { sheetName: [[cell, cell, ...], ...] } with every cell as a trimmed string. */
+  async function readXlsx(buffer) {
+    const zip = await unzip(buffer);
+    const wb = xml(await zip.text("xl/workbook.xml"));
+    const relsText = await zip.text("xl/_rels/workbook.xml.rels");
+    const rels = {};
+    if (relsText) for (const r of tags(xml(relsText), "Relationship")) rels[r.getAttribute("Id")] = r.getAttribute("Target");
+    const sst = [];
+    const sstText = await zip.text("xl/sharedStrings.xml");
+    if (sstText) for (const si of tags(xml(sstText), "si")) sst.push(tags(si, "t").map((t) => t.textContent).join(""));
+    const out = {};
+    for (const sh of tags(wb, "sheet")) {
+      const rid = sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || sh.getAttribute("r:id");
+      let target = rels[rid] || "";
+      target = target.replace(/^\//, "");
+      const path = target.startsWith("xl/") ? target : "xl/" + target;
+      const text = await zip.text(path);
+      if (!text) continue;
+      const rows = [];
+      for (const row of tags(xml(text), "row")) {
+        const r = parseInt(row.getAttribute("r"), 10) - 1;
+        const cells = [];
+        for (const c of tags(row, "c")) {
+          const t = c.getAttribute("t");
+          const v = tags(c, "v")[0];
+          let val = "";
+          if (t === "s") val = sst[parseInt(v ? v.textContent : "0", 10)] || "";
+          else if (t === "inlineStr") val = tags(c, "t").map((x) => x.textContent).join("");
+          else if (t === "b") val = v && v.textContent === "1" ? "TRUE" : "FALSE";
+          else if (v) {
+            val = v.textContent;
+            if (/^-?\d+\.0+$/.test(val)) val = val.replace(/\.0+$/, "");
+          }
+          cells[colIndex(c.getAttribute("r"))] = String(val).trim();
+        }
+        rows[r] = Array.from(cells, (x) => x || "");
+      }
+      out[sh.getAttribute("name")] = Array.from(rows, (x) => x || []);
+    }
+    return out;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 1b. Writing .xlsx (stored zip + SpreadsheetML, no libraries)         */
+  /* ------------------------------------------------------------------ */
+
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(u8) {
+    let c = 0xffffffff;
+    for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  /** [{name, text}] -> zip bytes. Entries are stored uncompressed: simple, and Excel and LibreOffice open it. */
+  function zipStore(files) {
+    const enc = new TextEncoder();
+    const chunks = [], central = [];
+    let offset = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+      lh.setUint16(8, 0, true); lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true);   // 1980-01-01
+      lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true);
+      lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+      ch.setUint16(10, 0, true); ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true);
+      ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+      chunks.push(new Uint8Array(lh.buffer), name, data);
+      central.push(new Uint8Array(ch.buffer), name);
+      offset += 30 + name.length + data.length;
+    }
+    const cdSize = central.reduce((a, c) => a + c.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+    const all = chunks.concat(central, [new Uint8Array(end.buffer)]);
+    const out = new Uint8Array(offset + cdSize + 22);
+    let p = 0;
+    for (const c of all) { out.set(c, p); p += c.length; }
+    return out;
+  }
+
+  const xesc = (s) => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const colName = (i) => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+
+  // cell styles: 0 plain, 1 body (wrap, top), 2 yellow header, 3 grey header, 4 bold key, 5 big title
+  const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><name val="Arial"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFBEB"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+
+  function sheetXml(sh, selected) {
+    const rows = sh.rows.map((r, ri) => {
+      const cells = [];
+      (r || []).forEach((v, ci) => {
+        if (v === "" || v == null) return;
+        const ref = colName(ci) + (ri + 1);
+        let s = 1;
+        if (sh.kind === "help") s = ri === 0 && ci === 0 ? 5 : ci === 0 ? 4 : 1;
+        else if (ri === 0) s = sh.kind === "grey" ? 3 : 2;
+        if (typeof v === "number" && isFinite(v)) cells.push(`<c r="${ref}" s="${s}"><v>${v}</v></c>`);
+        else cells.push(`<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xesc(v)}</t></is></c>`);
+      });
+      return `<row r="${ri + 1}">${cells.join("")}</row>`;
+    });
+    const pane = sh.kind !== "help" && sh.rows.length > 1
+      ? `<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/>` : "";
+    const cols = (sh.widths || []).length
+      ? `<cols>${sh.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>` : "";
+    const dv = (sh.lists || []).length
+      ? `<dataValidations count="${sh.lists.length}">${sh.lists.map((l) => `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${l.range}"><formula1>"${xesc(l.values.join(","))}"</formula1></dataValidation>`).join("")}</dataValidations>` : "";
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"${selected ? ' tabSelected="1"' : ""}>${pane}</sheetView></sheetViews>${cols}<sheetData>${rows.join("")}</sheetData>${dv}</worksheet>`;
+  }
+
+  /**
+   * Writes an .xlsx file. sheets: [{ name, rows: [[cell, ...], ...], kind: "edit" | "grey" | "help", widths: [chars], lists: [{range, values}] }]
+   * Numbers are written as numbers, everything else as text. Returns a Blob.
+   */
+  function writeXlsx(sheets, active) {
+    active = Math.max(0, Math.min(sheets.length - 1, active || 0));
+    const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+    const rns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    const files = [
+      { name: "[Content_Types].xml", text: head + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>` },
+      { name: "_rels/.rels", text: head + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rns}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+      { name: "xl/workbook.xml", text: head + `<workbook ${ns} xmlns:r="${rns}"><bookViews><workbookView activeTab="${active}"/></bookViews><sheets>${sheets.map((s, i) => `<sheet name="${xesc(String(s.name).replace(/[\[\]:*?\/\\]/g, "").slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>` },
+      { name: "xl/_rels/workbook.xml.rels", text: head + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="${rns}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="${rns}/styles" Target="styles.xml"/></Relationships>` },
+      { name: "xl/styles.xml", text: STYLES },
+      ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, text: sheetXml(s, i === active) })),
+    ];
+    return new Blob([zipStore(files)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 2. Model                                                             */
+  /* ------------------------------------------------------------------ */
+
+  const DEFAULTS = {
+    Title: "Process",
+    Version: "",
+    DocumentNo: "",
+    Date: "",
+    Owner: "",
+    ApprovedBy: "",
+    NumberSteps: "No",
+    Stages: "A, B, C, D, P",
+    StageColours: "#FDE68A, #BFDBFE, #BBF7D0, #E9D5FF, #FECACA",
+    StageColumns: "Prelim, Release",
+    ItemColumn: "Deliverable",
+    ChapterColumn: "Chapters",
+    PointerColumn: "Pointer",
+    GateNote: "",
+    ReworkLabel: "No: rework",
+    VerticalGap: "34",
+    Seam: "12",
+    NameWrap: "40",
+    CellWrap: "18",
+    LegendGate: "Gate",
+    LegendWait: "Calendar wait",
+    LegendPointer: "Pointer (work lives elsewhere)",
+    Colours: "",
+  };
+
+  const list = (s) => String(s || "").split(",").map((x) => x.trim()).filter(Boolean);
+
+  /** "P3 [Yes]; P4A [Yes: start]" -> [{to, label, after}] */
+  function parseLinks(s) {
+    const out = [];
+    for (const part of String(s || "").split(/[;\n]/)) {
+      const m = part.trim().match(/^([^\[]+?)\s*(?:\[(.*)\])?$/);
+      if (!m || !m[1].trim()) continue;
+      let to = m[1].trim(), after = false;
+      if (/^after:/i.test(to)) { after = true; to = to.replace(/^after:\s*/i, ""); }
+      out.push({ to, label: (m[2] || "").trim(), after });
+    }
+    return out;
+  }
+
+  function table(rows) {
+    const clean = rows.filter((r) => r && r.some((c) => c));
+    if (!clean.length) return { head: [], body: [] };
+    const head = clean[0].map((h) => h.trim());
+    const body = clean.slice(1).map((r) => {
+      const o = {};
+      head.forEach((h, i) => { if (h) o[h] = (r[i] || "").trim(); });
+      return o;
+    });
+    return { head, body };
+  }
+
+  /** Builds the model from sheets. Returns { model, problems }. */
+  function buildModel(sheets) {
+    const problems = [], issues = [];   // issues: the same messages, with the box they are about (the editor jumps to it)
+    const warn = (text, box) => { problems.push(text); issues.push({ text, box: box || null }); };
+    const find = (name) => {
+      const k = Object.keys(sheets).find((s) => s.toLowerCase() === name.toLowerCase());
+      return k ? sheets[k] : null;
+    };
+    const S = Object.assign({}, DEFAULTS);
+    const set = find("Settings");
+    if (set) for (const r of set) if (r && r[0] && r[0].trim() && r[0].trim() !== "Key") S[r[0].trim()] = (r[1] || "").trim();
+    const boxSheet = find("Boxes");
+    if (!boxSheet) throw new Error('The file has no "Boxes" sheet. Start from the ProFlow template.');
+    const bt = table(boxSheet);
+    const boxes = [];
+    const byId = {};
+    for (const r of bt.body) {
+      const id = r.ID;
+      if (!id) continue;
+      if (byId[id]) { warn(`Box ID "${id}" is used twice.`, id); continue; }
+      const type = (r.Type || "Step").trim();
+      const T = type.charAt(0).toUpperCase() + type.slice(1).toLowerCase();
+      if (!["Start", "Step", "Gate", "Wait", "End", "Other"].includes(T)) warn(`Box "${id}": unknown type "${type}" (use Start, Step, Gate, Wait, End or Other).`, id);
+      const row = parseFloat(r.Row);
+      if (isNaN(row)) warn(`Box "${id}": the Row column needs a number.`, id);
+      const col = (r.Column || "C").trim().toUpperCase().charAt(0);
+      const b = { id, type: T, label: r.Label || id, row: isNaN(row) ? 0 : row, col: "LCRS".includes(col) ? col : "C",
+        next: parseLinks(r.Next), ifNo: parseLinks(r["If no"]), note: r.Note || "", items: [] };
+      if (T === "Gate" && !b.note) b.note = S.GateNote;
+      boxes.push(b); byId[id] = b;
+    }
+    const itemSheet = find("Items");
+    const it = itemSheet ? table(itemSheet) : { head: [], body: [] };
+    const stageCols = list(S.StageColumns);
+    const special = new Set(["Box", S.ChapterColumn, S.PointerColumn]);
+    const columns = it.head.filter((h) => h && !special.has(h));
+    for (const r of it.body) {
+      if (!r.Box) continue;
+      const b = byId[r.Box];
+      if (!b) { warn(`Item "${r[S.ItemColumn] || "?"}" points to box "${r.Box}", which is not in Boxes.`); continue; }
+      if (b.type !== "Step") { warn(`Item "${r[S.ItemColumn] || "?"}": only Step boxes can have items (box "${r.Box}" is a ${b.type}).`, b.id); continue; }
+      b.items.push(r);
+    }
+    for (const b of boxes)
+      for (const l of b.next.concat(b.ifNo))
+        if (!byId[l.to]) warn(`Box "${b.id}" links to "${l.to}", which is not in Boxes.`, b.id);
+    const stages = list(S.Stages), colours = list(S.StageColours);
+    const stageColour = {};
+    stages.forEach((s, i) => (stageColour[s] = colours[i] || "#E5E7EB"));
+    // Colours: "Lead: Engineer=#A5F3FC, Designer=#FDBA74; Owner: Baker=#E9D5FF" -> coloured cell background in that column
+    const valueColour = {};
+    for (const part of String(S.Colours || "").split(";")) {
+      const m = part.match(/^\s*([^:]+):(.*)$/);
+      if (!m) continue;
+      const col = m[1].trim(), map = (valueColour[col] = {});
+      for (const kv of m[2].split(",")) {
+        const [k, v] = kv.split("=").map((x) => (x || "").trim());
+        if (k && /^#[0-9a-fA-F]{3,8}$/.test(v)) map[k] = v;
+        else if (k) warn(`Settings > Colours: "${kv.trim()}" needs the form value=#RRGGBB.`);
+      }
+      if (!columns.includes(col)) warn(`Settings > Colours names column "${col}", which is not in Items.`);
+    }
+    if (yes(S.NumberSteps)) numberSteps(boxes);
+    checkFlow(boxes, byId, warn);
+    return { model: { S, boxes, byId, columns, stageCols, stages, stageColour, valueColour, issues }, problems };
+  }
+
+  const yes = (v) => /^(yes|y|true|1|ja|x)$/i.test(String(v || "").trim());
+
+  /** NumberSteps: steps are numbered top to bottom (1, 2, 3...); steps side by side share a number with a, b, c. Typed numbers are replaced. */
+  function numberSteps(boxes) {
+    const ORDER = { L: 0, C: 1, R: 2 };
+    const steps = boxes.filter((b) => b.type === "Step" && b.col !== "S");
+    const rows = [...new Set(steps.map((b) => b.row))].sort((a, b) => a - b);
+    rows.forEach((r, i) => {
+      const inRow = steps.filter((b) => b.row === r).sort((a, b) => ORDER[a.col] - ORDER[b.col]);
+      inRow.forEach((b, j) => {
+        const n = String(i + 1) + (inRow.length > 1 ? String.fromCharCode(97 + j) : "");
+        b.label = n + "  " + b.label.replace(/^\s*\d+[a-z]?[.)]?\s+/, "");
+      });
+    });
+  }
+
+  /** Flow checks: missing arrows, boxes that cannot be reached, one-way gates, very wide rows. */
+  function checkFlow(boxes, byId, warn) {
+    if (!boxes.length) return;
+    const name = (b) => `"${short(b.label)}" (${b.id})`;
+    const into = new Set();
+    for (const b of boxes) for (const l of b.next.concat(b.ifNo)) if (byId[l.to]) into.add(l.to);
+    const starts = boxes.filter((b) => b.type === "Start");
+    if (!starts.length) warn("There is no Start box, so the chart has no clear beginning.");
+    if (!boxes.some((b) => b.type === "End")) warn("There is no End box, so the chart has no clear finish.");
+    for (const b of boxes) {
+      if (b.type === "Other") continue;   // work in another process may be linked one way only
+      if (b.type !== "End" && !b.next.concat(b.ifNo).some((l) => byId[l.to])) warn(`${name(b)} has no arrow out.`, b.id);
+      if (b.type !== "Start" && !into.has(b.id)) warn(`${name(b)} has no arrow in.`, b.id);
+      if (b.type === "Gate" && b.next.length + b.ifNo.length === 1) warn(`Gate ${name(b)} has only one way out; a gate usually has a Yes and a No.`, b.id);
+    }
+    if (starts.length) {   // reachable from a Start along Next and If no
+      const seen = new Set(starts.map((b) => b.id));
+      const queue = starts.slice();
+      while (queue.length) {
+        const b = queue.shift();
+        for (const l of b.next.concat(b.ifNo)) if (byId[l.to] && !seen.has(l.to)) { seen.add(l.to); queue.push(byId[l.to]); }
+      }
+      for (const b of boxes)
+        if (!seen.has(b.id) && into.has(b.id) && b.type !== "Other") warn(`${name(b)} cannot be reached from the Start box.`, b.id);
+    }
+    const perRow = new Map();
+    for (const b of boxes) if (b.col !== "S") (perRow.get(b.row) || perRow.set(b.row, []).get(b.row)).push(b);
+    for (const [row, bs] of perRow)
+      if (bs.length > 4) warn(`Row ${row} has ${bs.length} boxes side by side; the chart gets very wide (4 or fewer is easier to read).`, bs[0].id);
+  }
+  const short = (s) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > 40 ? s.slice(0, 39) + "…" : s; };
+
+
+  /* ------------------------------------------------------------------ */
+  /* 3. Measuring                                                         */
+  /* ------------------------------------------------------------------ */
+
+  const FONT = "Arial, Helvetica, sans-serif";
+  const C = {
+    flow: "#475569", rework: "#C2410C", loop: "#7C3AED", grid: "#CBD5E1", head: "#E2E8F0",
+    stepFill: "#F8FAFC", stepLine: "#475569", gateFill: "#FEF3C7", gateLine: "#A16207", gateNote: "#7C2D12",
+    waitFill: "#F3E8FF", waitLine: "#7C3AED", startFill: "#E2E8F0", endFill: "#DCFCE7", endLine: "#166534",
+    text: "#0F172A", muted: "#94A3B8", chapter: "#64748B", pointerFill: "#F8FAFC",
+    otherFill: "#F1F5F9", other: "#475569",
+  };
+  let ctx = null;
+  function textWidth(s, size, weight, italic) {
+    if (!ctx) ctx = document.createElement("canvas").getContext("2d");
+    ctx.font = `${italic ? "italic " : ""}${weight || "normal"} ${size}px ${FONT}`;
+    return ctx.measureText(s).width;
+  }
+  function wrap(text, max) {
+    const out = [];
+    for (const para of String(text || "").split(/\n/)) {
+      let line = "";
+      for (const w of para.split(/\s+/).filter(Boolean)) {
+        if (line && (line + " " + w).length > max) { out.push(line); line = w; }
+        else line = line ? line + " " + w : w;
+      }
+      out.push(line);
+    }
+    return out.length ? out : [""];
+  }
+  /** Wraps a role list like "Senior engineer + Safety manager" after each "+". */
+  function wrapCell(text, max) {
+    const t = String(text || "");
+    if (t.includes("\n") || t.length <= max) return t.split("\n");
+    if (t.includes("+")) {
+      const parts = t.split("+").map((x) => x.trim());
+      return parts.map((p, i) => (i < parts.length - 1 ? p + " +" : p));
+    }
+    return wrap(t, max);
+  }
+
+  const F = { title: 14, sub: 11, head: 9, item: 9.5, cell: 9, chapter: 8, gate: 11, note: 8 };
+  const LH = (size) => Math.round(size * 1.3 * 10) / 10;
+  const PAD = 14, CP = 5;
+
+  function sizeStep(b, M) {
+    const S = M.S;
+    const cols = M.columns;
+    const nameCol = S.ItemColumn;
+    const rows = b.items.map((it) => {
+      const pointer = (it[S.PointerColumn] || "").trim();
+      const cells = cols.map((c) => {
+        if (pointer) {
+          if (c === nameCol) return { lines: wrap(it[c], +S.NameWrap), size: F.cell, italic: true, color: C.muted };
+          const firstText = cols.find((x) => x !== nameCol && !M.stageCols.includes(x));
+          if (c === firstText) return { lines: ["→ " + pointer], size: F.cell, italic: true, color: C.muted };
+          return { lines: [""], size: F.cell };
+        }
+        if (M.stageCols.includes(c)) return { lines: [it[c] || ""], size: 9.5, bold: true, center: true, fill: it[c] ? M.stageColour[it[c]] || "#E5E7EB" : "#FFFFFF" };
+        if (c === nameCol) {
+          const chapters = (it[S.ChapterColumn] || "").split("|").map((x) => x.trim()).filter(Boolean);
+          return { lines: wrap(it[c], +S.NameWrap), size: F.item, chapters };
+        }
+        const v = it[c] || "";
+        const vc = (M.valueColour[c] || {})[v];
+        if (vc) return { lines: wrapCell(v, +S.CellWrap), size: F.cell, bold: true, fill: vc };   // coloured background, easy to skim
+        return { lines: wrapCell(v, +S.CellWrap), size: F.cell, color: v.startsWith("?") ? C.muted : C.text };
+      });
+      return { pointer: !!pointer, cells };
+    });
+    const widths = cols.map((c, i) => {
+      let w = textWidth(c, F.head, "bold");
+      for (const r of rows) {
+        const cell = r.cells[i];
+        for (const l of cell.lines) w = Math.max(w, textWidth(l, cell.size, cell.bold ? "bold" : "normal", cell.italic));
+        for (const l of cell.chapters || []) w = Math.max(w, textWidth(l, F.chapter) + 8);
+      }
+      return Math.ceil(w + 2 * CP + (M.stageCols.includes(c) ? 12 : 0));
+    });
+    const heights = rows.map((r) =>
+      Math.ceil(Math.max(...r.cells.map((cell) => cell.lines.length * LH(cell.size) + (cell.chapters || []).length * LH(F.chapter))) + 2 * CP));
+    const headH = Math.ceil(LH(F.head) + 2 * CP);
+    const tableW = rows.length ? widths.reduce((a, b) => a + b, 0) : 0;   // a step without rows is as wide as its title (min. 220 px)
+    const tableH = rows.length ? headH + heights.reduce((a, b) => a + b, 0) : 0;
+    const titleW = textWidth(b.label, F.title, "bold");
+    // subtitle wraps to the table's width (at least 380 px). A note line starting with "- " or "• " is a bullet with a hanging indent.
+    const limit = Math.max(tableW, 380), subLines = [], IND = 12;
+    for (let para of String(b.note || "").split("\n")) {
+      if (!para.trim()) continue;
+      const bullet = /^\s*[-•]\s+/.test(para);
+      if (bullet) para = para.replace(/^\s*[-•]\s+/, "");
+      const room = limit - (bullet ? IND : 0);
+      let line = "", first = true;
+      const push = (s) => { subLines.push({ text: s, indent: bullet ? IND : 0, dot: bullet && first }); first = false; };
+      for (const w of para.split(/\s+/)) {
+        const tryLine = line ? line + " " + w : w;
+        if (line && textWidth(tryLine, F.sub, "normal", true) > room) { push(line); line = w; } else line = tryLine;
+      }
+      if (line) push(line);
+    }
+    const subW = Math.max(0, ...subLines.map((l) => l.indent + textWidth(l.text, F.sub, "normal", true)));
+    b.table = { cols, widths, rows, heights, headH, tableW, tableH };
+    b.subLines = subLines;
+    b.w = Math.ceil(Math.max(tableW, titleW, subW, rows.length ? 0 : 220 - 2 * PAD) + 2 * PAD);
+    b.h = Math.ceil(PAD + LH(F.title) + subLines.length * LH(F.sub) + (rows.length ? 10 + tableH : 0) + PAD);
+  }
+
+  function sizeBox(b, M) {
+    if (b.type === "Step") return sizeStep(b, M);
+    if (b.type === "Gate") {
+      b.lines = wrap(b.label, 44);
+      b.noteLines = b.note ? wrap(b.note, 60) : [];
+      const w = Math.max(...b.lines.map((l) => textWidth(l, F.gate, "bold")), ...b.noteLines.map((l) => textWidth(l, F.note)));
+      b.w = Math.ceil(w + 2 * 18);
+      b.h = Math.ceil(b.lines.length * LH(F.gate) + b.noteLines.length * LH(F.note) + 2 * 10);
+    } else if (b.type === "Wait") {
+      b.lines = wrap(b.label, 40);
+      b.noteLines = b.note ? wrap(b.note, 50) : [];
+      const w = Math.max(...b.lines.map((l) => textWidth(l, F.gate, "bold")), ...b.noteLines.map((l) => textWidth(l, 10)));
+      b.w = Math.ceil(w + 2 * PAD);
+      b.h = Math.ceil(b.lines.length * LH(F.gate) + b.noteLines.length * LH(10) + 2 * 10);
+    } else if (b.type === "Other") {   // work in another process: grey dashed box
+      b.lines = wrap(b.label, 28);
+      b.noteLines = b.note ? wrap(b.note, 34) : [];
+      const w = Math.max(...b.lines.map((l) => textWidth(l, F.gate, "bold")), ...b.noteLines.map((l) => textWidth(l, 10, "normal", true)));
+      b.w = Math.ceil(w + 2 * 12);
+      b.h = Math.ceil(b.lines.length * LH(F.gate) + b.noteLines.length * LH(10) + 2 * 9);
+    } else if (b.type === "Start") {
+      b.lines = wrap(b.label, 44);
+      const w = Math.max(...b.lines.map((l) => textWidth(l, 10)));
+      b.w = Math.ceil(w + 70);
+      b.h = Math.ceil(b.lines.length * LH(10) + 26);
+    } else {
+      b.lines = wrap(b.label, 70);
+      b.noteLines = b.note ? wrap(b.note, 90) : [];   // small line(s) under an End box
+      const w = Math.max(...b.lines.map((l) => textWidth(l, 12, "bold")), ...b.noteLines.map((l) => textWidth(l, 10)));
+      b.w = Math.ceil(w + 2 * 18);
+      b.h = Math.ceil(b.lines.length * LH(12) + b.noteLines.length * LH(10) + 2 * 10);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 4. Layout                                                            */
+  /* ------------------------------------------------------------------ */
+
+  const L = (b) => b.x - b.w / 2, R = (b) => b.x + b.w / 2, T = (b) => b.y - b.h / 2, B = (b) => b.y + b.h / 2;
+
+  function layout(M) {
+    const gap = +M.S.VerticalGap, seam = +M.S.Seam;
+    const rows = [...new Set(M.boxes.map((b) => b.row))].sort((a, b) => a - b);
+    const placed = [];
+    const lastIn = { L: null, R: null };
+    const ORDER = { L: 0, C: 1, R: 2 };
+    const forwardIn = new Map();   // box -> boxes with a forward arrow into it
+    for (const b of M.boxes) for (const l of b.next) { const t = M.byId[l.to]; if (t && t.row > b.row && !l.after) (forwardIn.get(t) || forwardIn.set(t, []).get(t)).push(b); }
+    for (const r of rows) {
+      // boxes in one row sit side by side, left to right by Column (L, C, R) and then sheet order
+      const inRow = M.boxes.filter((b) => b.row === r && b.col !== "S").sort((a, b) => ORDER[a.col] - ORDER[b.col]);
+      if (inRow.length === 1) {
+        const b = inRow[0], src = forwardIn.get(b) || [];
+        if (b.col === "C") b.x = 0;
+        // a lone L or R box under a branch of a wide row (3 or more side by side) continues that branch
+        else if (src.length === 1 && (src[0].wide || src[0].chain)) { b.x = src[0].x; b.chain = true; }
+        else if (b.col === "L") b.x = lastIn.L ? lastIn.L.x : -seam / 2 - b.w / 2;
+        else b.x = lastIn.R ? lastIn.R.x : seam / 2 + b.w / 2;
+      } else {
+        // even count: the middle seam on the centre line; odd count: the middle box on the centre line
+        const n = inRow.length, mid = Math.floor(n / 2);
+        let x = n % 2 ? -inRow[mid].w / 2 - inRow.slice(0, mid).reduce((a, b) => a + b.w + seam, 0)
+                      : -seam / 2 - inRow.slice(0, mid).reduce((a, b) => a + b.w, 0) - (mid - 1) * seam;
+        for (const b of inRow) { b.x = x + b.w / 2; x += b.w + seam; if (n >= 3) b.wide = true; }
+      }
+      let top = 0;
+      for (const b of inRow) {
+        for (const p of placed) if (L(p) < R(b) - 1 && R(p) > L(b) + 1) top = Math.max(top, B(p) + gap);
+        for (const p of forwardIn.get(b) || []) if (p.y !== undefined) top = Math.max(top, B(p) + gap);   // always below every box with an arrow into it
+      }
+      for (const b of inRow) b.y = top + b.h / 2;
+      for (const b of inRow) { placed.push(b); if (b.col !== "C") lastIn[b.col] = b; }
+    }
+    // Side boxes (Column S): left of the whole flow, level with a box in their row
+    const flowL = Math.min(...placed.map(L));
+    const sideLabels = M.boxes.flatMap((b) => b.next.filter((l) => b.col === "S" || (M.byId[l.to] || {}).col === "S").map((l) => l.label || ""));
+    // one shared side column: right edges line up; a box only steps further left when it would overlap another side box
+    const sx = flowL - Math.max(44, ...sideLabels.map((s) => textWidth(s, 9) + 30));
+    const sides = [];
+    for (const b of M.boxes.filter((b) => b.col === "S")) {
+      const mates = placed.filter((p) => p.row === b.row);
+      const mate = mates.find((p) => p.col === "L") || mates[0];
+      b.y = mate ? mate.y : Math.max(0, ...placed.filter((p) => p.row < b.row).map(B)) + gap + b.h / 2;
+      let right = sx;
+      for (const p of sides) if (T(p) < b.y + b.h / 2 + 6 && B(p) > b.y - b.h / 2 - 6) right = Math.min(right, L(p) - 30);
+      b.x = right - b.w / 2;
+      sides.push(b);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 5. Routing                                                           */
+  /* ------------------------------------------------------------------ */
+
+  const clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+
+  function route(M) {
+    const lines = [], labels = [];
+    const by = M.byId;
+    const forward = [], loops = [], rework = [];
+    const sideLinks = [];
+    for (const b of M.boxes) {
+      for (const l of b.next) {
+        const t = by[l.to];
+        if (!t) continue;
+        if (b.col === "S" || t.col === "S") sideLinks.push({ s: b, t, label: l.label });
+        else if (t.row > b.row && !l.after) forward.push({ s: b, t, label: l.label });
+        else loops.push({ s: b, t, label: l.label, after: l.after });
+      }
+      for (const l of b.ifNo) if (by[l.to]) rework.push({ s: b, t: by[l.to], label: l.label || M.S.ReworkLabel });
+    }
+    const incoming = new Map(), outgoing = new Map();
+    for (const e of forward) {
+      (incoming.get(e.t) || incoming.set(e.t, []).get(e.t)).push(e);
+      (outgoing.get(e.s) || outgoing.set(e.s, []).get(e.s)).push(e);
+    }
+    const stemmed = new Set(loops.filter((e) => e.after).map((e) => e.t));
+    const stemPoint = new Map();
+    const flowGeom = new Map(); // edge -> {kind, x}
+    const doneLabel = new Set();
+    const joined = new Set();
+    // an arrow that skips rows goes around the boxes in its way: sideways, down a lane beside them, back in above its target
+    const detours = [];
+    const detour = (pts, s, t) => {
+      const last = pts.length - 1, [tx] = pts[last], ya = pts[last - 1][1];
+      if (pts[last - 1][0] !== tx) return null;
+      const blocked = M.boxes.some((b) => b !== s && b !== t && b.col !== "S" && L(b) + 2 < tx && R(b) - 2 > tx && T(b) < T(t) - 2 && B(b) > ya + 2);
+      if (!blocked) return null;
+      const near = M.boxes.filter((b) => b !== t && b.col !== "S" && T(b) < T(t) - 2 && B(b) > ya + 2);
+      if (!near.length) return null;
+      const side = tx >= 0 ? 1 : -1;
+      const mine = detours.filter((d) => d.side === side && d.y1 < T(t) && d.y2 > ya);
+      let lane = side > 0 ? Math.max(...near.map(R)) + 18 : Math.min(...near.map(L)) - 18;
+      for (const d of mine) lane = side > 0 ? Math.max(lane, d.x + 14) : Math.min(lane, d.x - 14);
+      const yb = T(t) - Math.min(+M.S.VerticalGap / 2, 14) - 7 * mine.length;
+      const y0 = ya + (pts.length === 2 ? Math.min(+M.S.VerticalGap / 2, 14) : 0);
+      detours.push({ x: lane, side, y1: y0, y2: yb });
+      const head = pts.length === 2 ? [pts[0], [tx, y0]] : pts.slice(0, last);
+      return { lane, pts: head.concat([[lane, y0], [lane, yb], [tx, yb], [tx, T(t)]]) };
+    };
+    // three or more branches into one box, each coming straight down in its own place with nothing in the way
+    const joinOk = new Map();
+    const joinable = (t, ins) => {
+      if (joinOk.has(t)) return joinOk.get(t);
+      let ok = ins.length >= 3;
+      if (ok) {
+        const xs = ins.map((o) => o.s.x).sort((a, b) => a - b);
+        const ym = Math.max(...ins.map((o) => B(o.s))) + (T(t) - Math.max(...ins.map((o) => B(o.s)))) / 2;
+        ok = xs.every((x, i) => !i || x - xs[i - 1] > 24) && ins.every((o) => B(o.s) + 10 < T(t)) &&
+          ins.every((o) => !M.boxes.some((b) => b !== o.s && b !== t && b.col !== "S" && L(b) < o.s.x && R(b) > o.s.x && T(b) < ym && B(b) > B(o.s)));
+      }
+      joinOk.set(t, ok);
+      return ok;
+    };
+
+    for (const e of forward) {
+      const s = e.s, t = e.t;
+      const ins = incoming.get(t), outs = outgoing.get(s);
+      const overlap = [Math.max(L(s), L(t)), Math.min(R(s), R(t))];
+      let pts, kind, split = false;
+      if (joinable(t, ins)) {   // three or more parallel branches: one shared join line
+        const ym = Math.max(...ins.map((o) => B(o.s))) + (T(t) - Math.max(...ins.map((o) => B(o.s)))) / 2;
+        pts = [[s.x, B(s)], [s.x, ym]];
+        kind = { kind: "join", x: s.x, ym };
+        if (!joined.has(t)) {
+          joined.add(t);
+          const xs = ins.map((o) => o.s.x).concat(t.x);
+          lines.push({ pts: [[Math.min(...xs), ym], [Math.max(...xs), ym]], color: C.flow, dash: false, width: 1.2, arrow: false });
+          lines.push({ pts: [[t.x, ym], [t.x, T(t)]], color: C.flow, dash: false, width: 1.2 });
+        }
+        flowGeom.set(s.id + ">" + t.id, kind);
+        lines.push({ pts, color: C.flow, dash: false, width: 1.2, arrow: false });
+        if (e.label) labels.push({ x: s.x + 6, y: (B(s) + ym) / 2 + 3, text: e.label, anchor: "start", size: 9 });
+        continue;
+      }
+      if (t.type === "Gate" && ins.length >= 2 && (s.x < L(t) || s.x > R(t))) {
+        const side = s.x < t.x ? -1 : 1;
+        pts = [[s.x, B(s)], [s.x, t.y - 4], [t.x + side * t.w / 2, t.y - 4]];
+        kind = { kind: "side", x: s.x, side };
+      } else if (outs.length >= 2 || stemmed.has(s)) {   // rule: two or more arrows down always split from one stem
+        const ym = B(s) + (Math.min(...outs.map((o) => T(o.t))) - B(s)) / 2;
+        const ex = (t.x + clamp(s.x, L(t) + 20, R(t) - 20)) / 2;
+        pts = [[s.x, B(s)], [s.x, ym], [ex, ym], [ex, T(t)]];
+        stemPoint.set(s, [s.x, B(s) + (ym - B(s)) / 2]);
+        kind = { kind: "stem", x: ex };
+        split = true;
+        const d = detour(pts, s, t);
+        if (d) { pts = d.pts; kind = { kind: "detour", x: d.lane }; }
+        const same = outs.every((o) => o.label === outs[0].label);
+        if (e.label && same && !doneLabel.has(s.id)) {   // one shared label: on the stem
+          doneLabel.add(s.id);
+          labels.push({ x: s.x + 6, y: (B(s) + ym) / 2 + 3, text: e.label, anchor: "start", size: 9 });
+        } else if (e.label && !same) {                    // different labels: each halfway down its own branch
+          if (kind.kind === "detour") labels.push({ x: kind.x + 6, y: (pts[2][1] + pts[3][1]) / 2 + 3, text: e.label, anchor: "start", size: 9 });
+          else labels.push({ x: ex + 6, y: (ym + T(t)) / 2 + 3, text: e.label, anchor: "start", size: 9 });
+        }
+      } else if (overlap[0] + 8 < overlap[1] - 8) {
+        const x = outs.length >= 2 ? clamp(t.x, overlap[0] + 20, overlap[1] - 20) : ins.length >= 2 ? clamp(s.x, overlap[0] + 16, overlap[1] - 16) : clamp(s.x, overlap[0] + 16, overlap[1] - 16);
+        pts = [[x, B(s)], [x, T(t)]];
+        kind = { kind: "top", x };
+      } else {
+        const ym = B(s) + (T(t) - B(s)) / 2;
+        pts = [[s.x, B(s)], [s.x, ym], [t.x, ym], [t.x, T(t)]];
+        kind = { kind: "z", x: t.x };
+      }
+      if (kind.kind === "top" || kind.kind === "z") {
+        const d = detour(pts, s, t);
+        if (d) { pts = d.pts; kind = { kind: "detour", x: d.lane }; }
+      }
+      flowGeom.set(s.id + ">" + t.id, kind);
+      lines.push({ pts, color: C.flow, dash: false, width: 1.2 });
+      if (e.label && kind.kind !== "stem" && !split) {
+        const [mx, my, vert] = midpoint(pts);
+        labels.push(vert ? { x: mx + 6, y: my + 3, text: e.label, anchor: "start", size: 9 } : { x: mx, y: my - 4, text: e.label, anchor: "middle", size: 9 });
+      }
+    }
+
+    const entries = new Map();   // several lines into the same side of a box are spread apart
+    const entryY = (b, side) => {
+      const k = b.id + side, n = entries.get(k) || 0;
+      entries.set(k, n + 1);
+      return b.y + [0, -16, 16, -32, 32][n % 5];
+    };
+    const farLanes = [], far = [];
+    const sidesUsed = new Map();
+    for (const e of rework) {
+      const g = e.s, t = e.t;
+      const k = flowGeom.get(t.id + ">" + g.id);
+      if (k && k.kind === "top") {
+        const used = sidesUsed.get(g) || 0;
+        sidesUsed.set(g, used + 1);
+        const side = used % 2 === 0 ? 1 : -1;
+        const x = k.x + side * 16;
+        lines.push({ pts: [[x, T(g)], [x, B(t)]], color: C.rework, dash: true, width: 1.2 });
+        labels.push({ x: x + side * 6, y: (T(g) + B(t)) / 2 + 3, text: e.label, anchor: side > 0 ? "start" : "end", size: 9 });
+      } else if (k && k.kind === "side") {
+        const side = k.side;
+        const x = k.x + side * 14;
+        lines.push({ pts: [[g.x + side * g.w / 2, g.y + 6], [x, g.y + 6], [x, B(t)]], color: C.rework, dash: true, width: 1.2 });
+        labels.push({ x: x + side * 6, y: (B(t) + g.y) / 2 + 3, text: e.label, anchor: side > 0 ? "start" : "end", size: 9 });
+      } else if (k && k.kind === "join") {   // back into one of three or more joined branches
+        if (k.x > L(g) + 10 && k.x < R(g) - 10) {   // a branch above the gate: straight up beside its line
+          const x = k.x + 16;
+          lines.push({ pts: [[x, T(g)], [x, B(t)]], color: C.rework, dash: true, width: 1.2 });
+          labels.push({ x: x + 6, y: (k.ym + B(t)) / 2 + 3, text: e.label, anchor: "start", size: 9 });
+        } else {   // a branch off to the side: out of the gate's side, nearer branches higher up so lines never cross
+          const side = k.x < g.x ? -1 : 1;
+          const mates = rework.filter((o) => o.s === g && (flowGeom.get(o.t.id + ">" + g.id) || {}).kind === "join")
+            .map((o) => flowGeom.get(o.t.id + ">" + g.id).x).filter((x) => (x < g.x ? -1 : 1) === side && !(x > L(g) + 10 && x < R(g) - 10))
+            .sort((a, b) => Math.abs(a - g.x) - Math.abs(b - g.x));
+          const nth = mates.indexOf(k.x);
+          const x = k.x + side * 14, y = g.y + Math.min(6 + 6 * nth, g.h / 2 - 3);
+          lines.push({ pts: [[g.x + side * g.w / 2, y], [x, y], [x, B(t)]], color: C.rework, dash: true, width: 1.2 });
+          labels.push({ x: x + side * 6, y: (k.ym + B(t)) / 2 + 3, text: e.label, anchor: side > 0 ? "start" : "end", size: 9 });
+        }
+      } else far.push(e);
+    }
+    // far rework: own lane, lower target on the inner lane, room for the label when a gate has several
+    const farCount = new Map();
+    for (const e of far) farCount.set(e.s, (farCount.get(e.s) || 0) + 1);
+    const lastLane = { "-1": null, "1": null };
+    far.sort((a, b) => b.t.y - a.t.y);
+    for (const e of far) {
+      const g = e.s, t = e.t;
+      const side = t.x <= g.x ? -1 : 1;
+      const nth = farLanes.filter((f) => f.side === side && f.g === g).length;
+      const y1 = Math.min(T(t), g.y), y2 = Math.max(B(t), g.y);   // the target may even sit below the gate
+      const between = M.boxes.filter((b) => b.y >= y1 - 1 && b.y <= y2 + 1 && (side < 0 ? b.x <= g.x : b.x >= g.x)).concat([t, g]);
+      const room = 22 + (farCount.get(g) > 1 ? textWidth(e.label, 9) + 10 : 0);
+      let lane = side < 0 ? Math.min(...between.map(L)) - room : Math.max(...between.map(R)) + room;
+      for (const d of detours) if (d.side === side && d.y1 < g.y && d.y2 > T(t)) lane = side < 0 ? Math.min(lane, d.x - 14) : Math.max(lane, d.x + 14);
+      const prev = lastLane[side];
+      if (prev !== null) lane = side < 0 ? Math.min(lane, prev - 14) : Math.max(lane, prev + 14);
+      lastLane[side] = lane;
+      const y0 = g.y + 6 + 7 * nth;   // each far rework leaves the gate at its own height
+      const ty = entryY(t, side);
+      lines.push({ pts: [[g.x + side * g.w / 2, y0], [lane, y0], [lane, ty], [side < 0 ? L(t) : R(t), ty]], color: C.rework, dash: true, width: 1.2 });
+      farLanes.push({ x: lane, y1: ty, y2: y0, side, g, label: e.label, gx: g.x + side * g.w / 2 });
+    }
+
+    // far rework labels: halfway along the line out of the gate, stacked when there are several
+    const byGate = new Map();
+    for (const f of farLanes) (byGate.get(f.g) || byGate.set(f.g, []).get(f.g)).push(f);
+    for (const fs of byGate.values()) {
+      if (fs.length === 1) {   // one: halfway along the line out of the gate
+        const f = fs[0];
+        wrap(f.label, 22).forEach((l, i) => {
+          // centred under the line; pushed outward when the line is shorter than the label, so it never runs into the gate
+          const w = textWidth(l, 9), room = Math.abs(f.gx - f.x);
+          const x = w + 8 <= room ? (f.gx + f.x) / 2 : f.gx + f.side * (4 + w / 2);
+          labels.push({ x, y: f.y2 + 14 + i * 11, text: l, anchor: "middle", size: 9 });
+        });
+      } else {                 // several: each on the line into its own target
+        for (const f of fs) labels.push({ x: f.x - f.side * 6, y: f.y1 - 5, text: f.label, anchor: f.side < 0 ? "start" : "end", size: 9 });
+      }
+    }
+
+    // loops: tight lanes on the side of their target (left for left and centre targets), the lower target on the inner lane
+    const tipY = (e) => (e.after ? (stemPoint.get(e.t) || [0, B(e.t)])[1] : e.t.y);
+    const loopSide = (e) => (!e.after && e.t.col === "R" ? 1 : -1);
+    for (const side of [-1, 1]) {
+      const group = loops.filter((e) => loopSide(e) === side).sort((a, b) => tipY(b) - tipY(a));
+      if (!group.length) continue;
+      const edge = side < 0 ? Math.min(...M.boxes.map(L), ...farLanes.filter((f) => f.side < 0).map((f) => f.x), ...detours.filter((d) => d.side < 0).map((d) => d.x))
+                            : Math.max(...M.boxes.map(R), ...farLanes.filter((f) => f.side > 0).map((f) => f.x), ...detours.filter((d) => d.side > 0).map((d) => d.x));
+      const loopLabels = [];
+      group.forEach((e, k) => {
+        const lane = edge + side * (22 + k * 20);
+        const start = [side < 0 ? L(e.s) : R(e.s), e.s.y + (k - (group.length - 1) / 2) * 10];
+        const tip = e.after ? stemPoint.get(e.t) || [e.t.x, B(e.t) + 10] : [side < 0 ? L(e.t) : R(e.t), entryY(e.t, side)];
+        lines.push({ pts: [start, [lane, start[1]], [lane, tip[1]], tip], color: C.loop, dash: true, width: 2 });
+        loopLabels.push({ lane, k, s: e.s, text: e.label, top: tip[1], bottom: start[1], tip });
+      });
+      // labels sit at the source, on the line where each loop leaves its box: read the label, then follow the line up.
+      // Two loops from one box side: the upper label above its line, the lower one below. More: each on its own entry line.
+      const bySource = new Map();
+      for (const l of loopLabels) (bySource.get(l.s) || bySource.set(l.s, []).get(l.s)).push(l);
+      for (const ls of bySource.values()) {
+        ls.sort((a, b) => a.bottom - b.bottom);
+        ls.forEach((l, j) => {
+          const parts = loopLines(l.text);
+          if (ls.length <= 2) {
+            const x = (side < 0 ? L(l.s) : R(l.s)) + side * 10;
+            const y0 = j === 0 ? l.bottom - 6 - (parts.length - 1) * 12 : l.bottom + 15;
+            parts.forEach((p, i) => labels.push({ x, y: y0 + i * 12, text: p, anchor: side < 0 ? "end" : "start", size: 10, bold: true, color: C.loop }));
+          } else
+            parts.forEach((p, i) => labels.push({ x: l.lane - side * 6, y: l.tip[1] - 5 - (parts.length - 1 - i) * 12, text: p,
+              anchor: side < 0 ? "start" : "end", size: 10, bold: true, color: C.loop }));
+        });
+      }
+    }
+    routeSide(sideLinks, lines, labels);
+    return { lines, labels };
+  }
+
+  /** Links to and from side boxes: grey dashed. Level with the side box: straight across; else across, then up or down into it. */
+  function routeSide(links, lines, labels) {
+    const groups = new Map();   // side box -> its links
+    for (const e of links) { const X = e.s.col === "S" ? e.s : e.t; (groups.get(X) || groups.set(X, []).get(X)).push(e); }
+    for (const [X, es] of groups) {
+      const level = es.filter((e) => { const F = e.s === X ? e.t : e.s; return Math.abs(F.y - X.y) < F.h / 2 - 8; });
+      const above = es.filter((e) => !level.includes(e) && (e.s === X ? e.t : e.s).y < X.y);
+      const below = es.filter((e) => !level.includes(e) && !above.includes(e));
+      level.forEach((e, k) => {
+        const F = e.s === X ? e.t : e.s, y = X.y + (k - (level.length - 1) / 2) * 16;
+        const a = [R(X), y], f = [L(F), y];
+        lines.push({ pts: e.s === X ? [a, f] : [f, a], color: C.other, dash: true, width: 1.3 });
+        if (e.label) labels.push({ x: (R(X) + L(F)) / 2, y: k < (level.length - 1) / 2 || level.length === 1 ? y - 5 : y + 12,
+          text: e.label, anchor: "middle", size: 9, color: C.other });
+      });
+      for (const [grp, dir] of [[above, -1], [below, 1]]) {
+        grp.forEach((e, k) => {
+          const F = e.s === X ? e.t : e.s, x = X.x + (k - (grp.length - 1) / 2) * 16;
+          const yF = dir < 0 ? B(F) - 14 - k * 10 : T(F) + 18 + k * 10;
+          const pts = [[L(F), yF], [x, yF], [x, dir < 0 ? T(X) : B(X)]];
+          lines.push({ pts: e.s === X ? pts.reverse() : pts, color: C.other, dash: true, width: 1.3 });
+          if (e.label) labels.push({ x: x + 6, y: (yF + (dir < 0 ? T(X) : B(X))) / 2 + 3, text: e.label, anchor: "start", size: 9, color: C.other });
+        });
+      }
+    }
+  }
+
+  /** Loop label lines: a line break typed in Excel wins, else break before a bracket, else wrap at 18 characters. */
+  function loopLines(text) {
+    if (text.includes("\n")) return text.split("\n");
+    const i = text.indexOf(" (");
+    if (i > 0) return [text.slice(0, i), text.slice(i + 1)];
+    return wrap(text, 18);
+  }
+
+  function midpoint(pts) {
+    const seg = [];
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const L_ = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      seg.push(L_); total += L_;
+    }
+    let half = total / 2;
+    for (let i = 1; i < pts.length; i++) {
+      if (half <= seg[i - 1] && seg[i - 1] > 0) {
+        const f = half / seg[i - 1];
+        const a = pts[i - 1], b = pts[i];
+        return [a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]), Math.abs(b[0] - a[0]) < Math.abs(b[1] - a[1])];
+      }
+      half -= seg[i - 1];
+    }
+    return [pts[0][0], pts[0][1], true];
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 6. Drawing                                                           */
+  /* ------------------------------------------------------------------ */
+
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const txt = (x, y, s, o = {}) =>
+    `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" xml:space="preserve" font-family="${FONT}" font-size="${o.size || 10}"${o.bold ? ' font-weight="bold"' : ""}${o.italic ? ' font-style="italic"' : ""} fill="${o.color || C.text}"${o.anchor ? ` text-anchor="${o.anchor}"` : ""}>${esc(s)}</text>`;
+
+  function drawStep(b, M) {
+    const out = [];
+    const x0 = L(b), y0 = T(b);
+    out.push(`<rect x="${x0}" y="${y0}" width="${b.w}" height="${b.h}" rx="10" fill="${C.stepFill}" stroke="${C.stepLine}" stroke-width="1.4"/>`);
+    let y = y0 + PAD + F.title;
+    out.push(txt(x0 + PAD, y, b.label, { size: F.title, bold: true }));
+    for (const l of b.subLines) {
+      y += LH(F.sub);
+      if (l.dot) out.push(txt(x0 + PAD, y, "•", { size: F.sub, color: C.stepLine }));
+      out.push(txt(x0 + PAD + l.indent, y, l.text, { size: F.sub, italic: true, color: C.stepLine }));
+    }
+    const tb = b.table;
+    if (!tb.rows.length) return out.join("");
+    let ty = y0 + PAD + LH(F.title) + b.subLines.length * LH(F.sub) + 10;
+    const tx = x0 + PAD;
+    let cx = tx;
+    tb.cols.forEach((c, i) => {
+      out.push(`<rect x="${cx}" y="${ty}" width="${tb.widths[i]}" height="${tb.headH}" fill="${C.head}" stroke="${C.grid}" stroke-width="0.8"/>`);
+      out.push(txt(cx + CP, ty + CP + F.head, c, { size: F.head, bold: true }));
+      cx += tb.widths[i];
+    });
+    ty += tb.headH;
+    tb.rows.forEach((r, ri) => {
+      const h = tb.heights[ri];
+      let x = tx;
+      r.cells.forEach((cell, i) => {
+        const w = tb.widths[i];
+        const fill = r.pointer ? C.pointerFill : cell.fill || "#FFFFFF";
+        out.push(`<rect x="${x}" y="${ty}" width="${w}" height="${h}" fill="${fill}" stroke="${C.grid}" stroke-width="0.8"/>`);
+        const lh = LH(cell.size);
+        const contentH = cell.lines.length * lh + (cell.chapters || []).length * LH(F.chapter);
+        // names with chapters start at the top; everything else is centred vertically
+        let base = (cell.chapters && cell.chapters.length ? ty + CP : ty + (h - contentH) / 2) + cell.size * 0.95;
+        for (const l of cell.lines) {
+          out.push(txt(cell.center ? x + w / 2 : x + CP, base, l, { size: cell.size, bold: cell.bold, italic: cell.italic, color: cell.color, anchor: cell.center ? "middle" : null }));
+          base += lh;
+        }
+        base += LH(F.chapter) - lh;
+        for (const ch of cell.chapters || []) {
+          out.push(txt(x + CP + 8, base, ch, { size: F.chapter, color: C.chapter }));
+          base += LH(F.chapter);
+        }
+        x += w;
+      });
+      ty += h;
+    });
+    return out.join("");
+  }
+
+  function drawBox(b, M) {
+    if (b.type === "Step") return drawStep(b, M);
+    const x0 = L(b), y0 = T(b), out = [];
+    if (b.type === "Gate") {
+      out.push(`<rect x="${x0}" y="${y0}" width="${b.w}" height="${b.h}" rx="14" fill="${C.gateFill}" stroke="${C.gateLine}" stroke-width="2.2"/>`);
+      let y = y0 + 10 + F.gate;
+      for (const l of b.lines) { out.push(txt(b.x, y, l, { size: F.gate, bold: true, anchor: "middle" })); y += LH(F.gate); }
+      y += -LH(F.gate) + LH(F.note) + 1;
+      for (const l of b.noteLines) { out.push(txt(b.x, y, l, { size: F.note, color: C.gateNote, anchor: "middle" })); y += LH(F.note); }
+    } else if (b.type === "Wait") {
+      out.push(`<rect x="${x0}" y="${y0}" width="${b.w}" height="${b.h}" rx="10" fill="${C.waitFill}" stroke="${C.waitLine}" stroke-width="1.4" stroke-dasharray="5 3"/>`);
+      let y = y0 + 10 + F.gate;
+      for (const l of b.lines) { out.push(txt(x0 + PAD, y, l, { size: F.gate, bold: true })); y += LH(F.gate); }
+      for (const l of b.noteLines) { out.push(txt(x0 + PAD, y, l, { size: 10 })); y += LH(10); }
+    } else if (b.type === "Other") {
+      out.push(`<rect x="${x0}" y="${y0}" width="${b.w}" height="${b.h}" rx="8" fill="${C.otherFill}" stroke="${C.other}" stroke-width="1.4" stroke-dasharray="5 3"/>`);
+      let y = y0 + 9 + F.gate;
+      for (const l of b.lines) { out.push(txt(b.x, y, l, { size: F.gate, bold: true, color: C.other, anchor: "middle" })); y += LH(F.gate); }
+      for (const l of b.noteLines) { out.push(txt(b.x, y, l, { size: 10, italic: true, color: C.other, anchor: "middle" })); y += LH(10); }
+    } else if (b.type === "Start") {
+      out.push(`<ellipse cx="${b.x}" cy="${b.y}" rx="${b.w / 2}" ry="${b.h / 2}" fill="${C.startFill}" stroke="${C.stepLine}" stroke-width="1.2"/>`);
+      let y = b.y - (b.lines.length * LH(10)) / 2 + 10;
+      for (const l of b.lines) { out.push(txt(b.x, y, l, { size: 10, anchor: "middle" })); y += LH(10); }
+    } else {
+      out.push(`<rect x="${x0}" y="${y0}" width="${b.w}" height="${b.h}" rx="12" fill="${C.endFill}" stroke="${C.endLine}" stroke-width="2"/>`);
+      let y = T(b) + 10 + 12;
+      for (const l of b.lines) { out.push(txt(b.x, y, l, { size: 12, bold: true, anchor: "middle" })); y += LH(12); }
+      y += LH(10) - LH(12);
+      for (const l of b.noteLines) { out.push(txt(b.x, y, l, { size: 10, color: C.endLine, anchor: "middle" })); y += LH(10); }
+    }
+    return out.join("");
+  }
+
+  function drawLine(l) {
+    const d = l.pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+    const id = l.color === C.loop ? "aLoop" : l.color === C.rework ? "aRework" : l.color === C.other ? "aOther" : "aFlow";
+    return `<path d="${d}" fill="none" stroke="${l.color}" stroke-width="${l.width}"${l.dash ? ` stroke-dasharray="${l.width > 1.5 ? "6 4" : "5 3"}"` : ""}${l.arrow === false ? "" : ` marker-end="url(#${id})"`}/>`;
+  }
+
+  function legend(M, y, used) {
+    const items = [];
+    if (used.stages) {
+      for (const s of M.stages) items.push({ w: 22, fill: M.stageColour[s], line: "#94A3B8", text: s, bold: false });
+      items.push({ gap: 18 });
+    }
+    if (used.gate) items.push({ text: M.S.LegendGate, fill: C.gateFill, line: C.gateLine, lw: 2 });
+    if (used.wait) items.push({ text: M.S.LegendWait, fill: C.waitFill, line: C.waitLine });
+    if (used.pointer) items.push({ text: M.S.LegendPointer, fill: C.pointerFill, line: C.grid, italic: true, color: C.muted });
+    for (const [col, map] of Object.entries(M.valueColour)) {
+      const shown = Object.keys(map).filter((v) => M.boxes.some((b) => b.items.some((i) => (i[col] || "") === v)));
+      if (!shown.length) continue;
+      items.push({ gap: 18 });
+      items.push({ text: col + ":", plain: true });
+      for (const v of shown) items.push({ text: v, fill: map[v], line: C.grid, bold: true });
+    }
+    let w = 0;
+    for (const it of items) { it.ww = it.gap || it.w || Math.ceil(textWidth(it.text, 12, it.bold ? "bold" : "normal", it.italic) + (it.plain ? 2 : 14)); w += it.ww + (it.gap ? 0 : 4); }
+    let x = -w / 2;
+    const out = [];
+    for (const it of items) {
+      if (it.gap) { x += it.gap; continue; }
+      if (!it.plain) out.push(`<rect x="${x}" y="${y}" width="${it.ww}" height="22" fill="${it.fill}" stroke="${it.line}" stroke-width="${it.lw || 1}"/>`);
+      out.push(txt(x + it.ww / 2, y + 15.5, it.text, { size: 12, italic: it.italic, bold: it.bold, color: it.color, anchor: "middle" }));
+      x += it.ww + 4;
+    }
+    return { svg: out.join(""), w };
+  }
+
+  /** Model -> { svg, width, height } */
+  function render(M) {
+    for (const b of M.boxes) sizeBox(b, M);
+    layout(M);
+    const drawIssues = [];   // a safety net: boxes that still ended up on top of each other
+    for (let i = 0; i < M.boxes.length; i++) for (let j = i + 1; j < M.boxes.length; j++) {
+      const a = M.boxes[i], c = M.boxes[j];
+      if (L(a) < R(c) - 1 && R(a) > L(c) + 1 && T(a) < B(c) - 1 && B(a) > T(c) + 1)
+        drawIssues.push({ text: `"${short(a.label)}" (${a.id}) and "${short(c.label)}" (${c.id}) are drawn on top of each other; give one of them another row.`, box: c.id });
+    }
+    const { lines, labels } = route(M);
+    const used = { gate: M.boxes.some((b) => b.type === "Gate"), wait: M.boxes.some((b) => b.type === "Wait"), pointer: M.boxes.some((b) => b.items.some((i) => (i[M.S.PointerColumn] || "").trim())),
+      // stage legend only when the Items sheet really uses a stage column
+      stages: M.boxes.some((b) => b.items.some((i) => M.stageCols.some((c) => (i[c] || "").trim()))) };
+    const title = M.S.Title + (M.S.Version ? " " + M.S.Version : "");
+    const headH = 80;
+    const leg = legend(M, -headH + 34, used);
+    let minX = Math.min(...M.boxes.map(L), -leg.w / 2), maxX = Math.max(...M.boxes.map(R), leg.w / 2);
+    for (const l of lines) for (const p of l.pts) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); }
+    for (const t of labels) {
+      const w = textWidth(t.text, t.size, t.bold ? "bold" : "normal");
+      const a = t.anchor === "end" ? t.x - w : t.anchor === "middle" ? t.x - w / 2 : t.x;
+      minX = Math.min(minX, a); maxX = Math.max(maxX, a + w);
+    }
+    let maxY = Math.max(...M.boxes.map(B));
+    // revision block (Document, Version, Date, Owner, Approved by): bottom right, only when one of them is filled in
+    const rev = [["Document", M.S.DocumentNo], ["Version", M.S.Version], ["Date", M.S.Date], ["Owner", M.S.Owner], ["Approved by", M.S.ApprovedBy]].filter((r) => (r[1] || "").trim());
+    let revSvg = "";
+    if (rev.length && [M.S.DocumentNo, M.S.Date, M.S.Owner, M.S.ApprovedBy].some((v) => (v || "").trim())) {
+      const kw = Math.max(...rev.map((r) => textWidth(r[0], 9, "bold"))) + 12, vw = Math.max(...rev.map((r) => textWidth(r[1], 9))) + 12, rh = 17;
+      const x0 = maxX - kw - vw, y0 = maxY + 28;
+      revSvg = `<g data-revision="1">` + rev.map((r, i) => {
+        const y = y0 + i * rh;
+        return `<rect x="${x0}" y="${y}" width="${kw}" height="${rh}" fill="${C.head}" stroke="${C.grid}" stroke-width="0.8"/>` +
+          `<rect x="${x0 + kw}" y="${y}" width="${vw}" height="${rh}" fill="#FFFFFF" stroke="${C.grid}" stroke-width="0.8"/>` +
+          txt(x0 + 6, y + 12, r[0], { size: 9, bold: true }) + txt(x0 + kw + 6, y + 12, r[1], { size: 9 });
+      }).join("") + `</g>`;
+      minX = Math.min(minX, x0);
+      maxY = y0 + rev.length * rh;
+    }
+    const m = 24;
+    const vx = minX - m, vy = -headH - m, W = maxX - minX + 2 * m, H = maxY + headH + 2 * m;
+    const marker = (id, col) => `<marker id="${id}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="${col}"/></marker>`;
+    const parts = [
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${W.toFixed(1)} ${H.toFixed(1)}" width="${Math.ceil(W)}" height="${Math.ceil(H)}">`,
+      `<defs>${marker("aFlow", C.flow)}${marker("aRework", C.rework)}${marker("aLoop", C.loop)}${marker("aOther", C.other)}</defs>`,
+      `<rect x="${vx}" y="${vy}" width="${W}" height="${H}" fill="#FFFFFF"/>`,
+      txt(0, -headH + 16, title, { size: 18, anchor: "middle" }),
+      leg.svg,
+      ...lines.map(drawLine),
+      ...M.boxes.map((b) => `<g data-box="${esc(b.id)}">${drawBox(b, M)}</g>`),   // data-box: the editor selects a box when it is clicked
+      ...labels.map((t) => txt(t.x, t.y, t.text, { size: t.size, bold: t.bold, color: t.color || C.text, anchor: t.anchor })),
+      ...(revSvg ? [revSvg] : []),
+      `</svg>`,
+    ];
+    return { svg: parts.join("\n"), width: Math.ceil(W), height: Math.ceil(H), issues: drawIssues };
+  }
+
+  async function fromXlsx(buffer) {
+    const sheets = await readXlsx(buffer);
+    const { model, problems } = buildModel(sheets);
+    const r = render(model);
+    return Object.assign(r, { problems: problems.concat(r.issues.map((i) => i.text)), model });
+  }
+
+  global.ProFlow = { readXlsx, writeXlsx, buildModel, render, fromXlsx, parseLinks, DEFAULTS, version: "0.5.0" };
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>/*
+ * ProFlow editor: build the chart on the page instead of in Excel.
+ * The editor keeps the same three tables as the Excel file (Settings, Boxes, Items),
+ * so the chart is drawn by the same engine and saves as the same kind of .xlsx.
+ * Drafts are kept in this browser's local storage only; nothing is sent anywhere.
+ */
+(function (global) {
+  "use strict";
+
+  const BOX_HEAD = ["ID", "Type", "Label", "Row", "Column", "Next", "If no", "Note"];
+  const ITEM_HEAD = ["Box", "Prelim", "Release", "Deliverable", "Lead", "Review", "Approve", "Time", "Chapters", "Pointer"];
+  const TYPES = ["Start", "Step", "Gate", "Wait", "End", "Other"];
+  const COLUMNS = [["C", "Centre"], ["L", "Left"], ["R", "Right"], ["S", "Side"]];
+  const ID_PREFIX = { Start: "IN", Step: "P", Gate: "G", Wait: "W", End: "OUT", Other: "X" };
+  const NEW_LABEL = { Start: "Start", Step: "New step", Gate: "Ready to go on?", Wait: "WAIT: ", End: "Done", Other: "Other process" };
+  const NOTE_HINT = {
+    Step: "Italic line(s) under the title. Start a line with - for a bullet.",
+    Gate: "Small line under the question, e.g. who decides. Empty: the GateNote setting.",
+    Wait: "Second line, e.g. About 2 weeks.",
+    End: "Small line under the label.",
+    Other: "Italic line(s) under the label.",
+  };
+  const SETTING_HELP = {
+    Title: "Chart title",
+    Version: "Shown after the title and used in file names",
+    DocumentNo: "Document number for the revision block (bottom right; shown when Document, Date, Owner or Approved by is filled in)",
+    Date: "Date in the revision block",
+    Owner: "Process owner in the revision block",
+    ApprovedBy: "Approved by, in the revision block",
+    NumberSteps: "Yes: steps are numbered automatically (1, 2, 3a, 3b...) from their rows; typed numbers are replaced",
+    Stages: "Letters used in the stage columns, in order",
+    StageColours: "One colour per stage letter",
+    StageColumns: "Item columns that hold stage letters (drawn as coloured cells)",
+    ItemColumn: "Item column that holds the name (chapters are listed under it)",
+    ChapterColumn: "Item column with chapters or parts, separated by |",
+    PointerColumn: "Item column naming who owns work that lives elsewhere (row is drawn grey)",
+    GateNote: "Small line under every gate question, e.g. who decides (a gate's own Note wins)",
+    ReworkLabel: "Default label on If no arrows",
+    VerticalGap: "Gap between rows, in pixels",
+    Seam: "Gap between side-by-side boxes, in pixels",
+    NameWrap: "Wrap item names after this many characters",
+    CellWrap: "Wrap other cells after this many characters (role lists wrap at +)",
+    LegendGate: "Legend text (shown only if there is a gate)",
+    LegendWait: "Legend text (shown only if there is a Wait box)",
+    LegendPointer: "Legend text (shown only if a row has a Pointer)",
+    Colours: "Coloured cell background for chosen values, e.g. Lead: Engineer=#A5F3FC, Designer=#FDBA74 (several columns: separate with ;)",
+  };
+  const SETTING_NAME = { DocumentNo: "Document", ApprovedBy: "Approved by", NumberSteps: "Number steps automatically", GateNote: "Gate note",
+    ReworkLabel: "Rework label", VerticalGap: "Row gap", Seam: "Seam", NameWrap: "Name wrap", CellWrap: "Cell wrap",
+    LegendGate: "Legend: gate", LegendWait: "Legend: wait", LegendPointer: "Legend: pointer" };
+  const DRAFTS_KEY = "proflow.drafts.v2", OLD_DRAFT_KEY = "proflow.draft.v1", MAX_DRAFTS = 12;
+
+  /* ---------------- small helpers ---------------- */
+
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    let value;
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else if (k === "class") el.className = v;
+      else if (k === "value") value = v;
+      else if (k === "checked") el.checked = true;
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
+    if (value !== undefined) el.value = value;
+    return el;
+  }
+  const num = (v) => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
+  const fmtLinks = (links) => links.filter((l) => l.to).map((l) => (l.after ? "after:" : "") + l.to + (l.label ? ` [${l.label}]` : "")).join("; ");
+  const short = (s, n) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+  const list = (s) => String(s || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const yes = (v) => /^(yes|y|true|1|ja|x)$/i.test(String(v || "").trim());
+  /** Any CSS hex colour -> #rrggbb for <input type=color>. */
+  const hex6 = (c) => {
+    c = String(c || "").trim();
+    if (/^#[0-9a-f]{3}$/i.test(c)) return ("#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]).toLowerCase();
+    if (/^#[0-9a-f]{6}/i.test(c)) return c.slice(0, 7).toLowerCase();
+    return "#e5e7eb";
+  };
+  const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  /** "Lead: Engineer=#A5F3FC, Designer=#FDBA74; Owner: Baker=#E9D5FF" <-> [{col, values: [{value, colour}]}] */
+  function parseColours(s) {
+    const out = [];
+    for (const part of String(s || "").split(";")) {
+      const m = part.match(/^\s*([^:]+):(.*)$/);
+      if (!m) continue;
+      out.push({ col: m[1].trim(), values: m[2].split(",").map((kv) => kv.split("=").map((x) => (x || "").trim())).filter((kv) => kv[0]).map(([value, colour]) => ({ value, colour: colour || "#E5E7EB" })) });
+    }
+    return out;
+  }
+  const fmtColours = (rules) => rules.filter((r) => r.col).map((r) => `${r.col}: ${r.values.filter((v) => v.value).map((v) => `${v.value}=${v.colour.toUpperCase()}`).join(", ")}`).join("; ");
+
+  /* ---------------- state <-> sheets ---------------- */
+
+  function sheetKey(sheets, name) { return Object.keys(sheets).find((s) => s.toLowerCase() === name.toLowerCase()); }
+  const filled = (rows) => (rows || []).filter((r) => r && r.some((c) => c));
+
+  /** Sheets as read from an .xlsx ({name: rows}) -> editor state. */
+  function fromSheets(sheets) {
+    const sk = sheetKey(sheets, "Settings"), bk = sheetKey(sheets, "Boxes"), ik = sheetKey(sheets, "Items");
+    if (!bk) throw new Error('The file has no "Boxes" sheet. Start from the ProFlow template.');
+    const inFile = {}, descs = {};
+    for (const r of filled(sheets[sk])) {
+      const k = String(r[0] || "").trim();
+      if (!k || k === "Key") continue;
+      inFile[k] = String(r[1] || "").trim();
+      descs[k] = String(r[2] || "").trim();
+    }
+    const D = ProFlow.DEFAULTS;
+    const settings = Object.keys(D).map((k) => ({ key: k, value: k in inFile ? inFile[k] : D[k] }));
+    for (const k of Object.keys(inFile)) if (!(k in D)) settings.push({ key: k, value: inFile[k], desc: descs[k] });
+
+    const br = filled(sheets[bk]);
+    const bHead = (br[0] || []).map((x) => String(x || "").trim());
+    const boxHead = BOX_HEAD.concat(bHead.filter((x) => x && !BOX_HEAD.includes(x)));
+    const boxes = br.slice(1).map((r) => {
+      const o = {};
+      for (const k of boxHead) o[k] = "";
+      bHead.forEach((k, i) => { if (k) o[k] = String(r[i] == null ? "" : r[i]).trim(); });
+      return o;
+    }).filter((o) => o.ID);
+
+    const ir = ik ? filled(sheets[ik]) : [];
+    const iHead = ir.length ? ir[0].map((x) => String(x || "").trim()) : ITEM_HEAD.slice();
+    let itemHead = iHead.filter(Boolean);
+    if (!itemHead.includes("Box")) itemHead = ["Box"].concat(itemHead);
+    const items = ir.slice(1).map((r) => {
+      const o = {};
+      for (const k of itemHead) o[k] = "";
+      iHead.forEach((k, i) => { if (k) o[k] = String(r[i] == null ? "" : r[i]).trim(); });
+      return o;
+    }).filter((o) => itemHead.some((k) => o[k]));
+
+    const extra = Object.keys(sheets).filter((n) => n !== sk && n !== bk && n !== ik).map((n) => ({ name: n, rows: sheets[n] }));
+    const order = Object.keys(sheets);
+    return { settings, boxHead, boxes, itemHead, items, extra, order };
+  }
+
+  /** Editor state -> sheets in the shape readXlsx returns, for drawing. */
+  function toSheets(st) {
+    return {
+      Settings: [["Key", "Value", "What it does"]].concat(st.settings.map((s) => [s.key, s.value, ""])),
+      Boxes: [st.boxHead.slice()].concat(st.boxes.map((b) => st.boxHead.map((k) => b[k] || ""))),
+      Items: [st.itemHead.slice()].concat(st.items.map((it) => st.itemHead.map((k) => it[k] || ""))),
+    };
+  }
+
+  const SHORT_HELP = [
+    ["ProFlow file", ""],
+    ["", "Made with the ProFlow editor. Open this file on the ProFlow page to keep editing it there, or edit it here in Excel and open it again."],
+    ["Boxes", "One row per box: ID, Type (Start, Step, Gate, Wait, End, Other), Label, Row (top to bottom; boxes with the same Row sit side by side), Column (C, L, R or S), Next and If no (arrows: ID or ID [label], several separated by ;), Note."],
+    ["Items", "Rows in a step's table. Box is the ID of the step. Columns are shown in this order, except Box, Chapters and Pointer."],
+    ["Settings", "Title, version, revision block, numbering, stage letters and colours, column names, gaps and legend texts."],
+  ];
+
+  /** Editor state -> sheet list for writeXlsx, in the file's original sheet order. */
+  function toXlsxSheets(st) {
+    const desc = (s) => SETTING_HELP[s.key] || s.desc || "";
+    const asNum = (v) => (/^-?\d+(\.\d+)?$/.test(String(v).trim()) ? parseFloat(v) : v);
+    const wBox = { ID: 8, Type: 8, Label: 46, Row: 6, Column: 8, Next: 40, "If no": 22, Note: 34 };
+    const made = {
+      Settings: { name: "Settings", kind: "edit", widths: [16, 44, 80],
+        rows: [["Key", "Value", "What it does"]].concat(st.settings.map((s) => [s.key, s.value, desc(s)])) },
+      Boxes: { name: "Boxes", kind: "edit", widths: st.boxHead.map((k) => wBox[k] || 16),
+        rows: [st.boxHead.slice()].concat(st.boxes.map((b) => st.boxHead.map((k) => (k === "Row" ? asNum(b[k]) : b[k] || "")))),
+        lists: [{ range: "B2:B500", values: TYPES }, { range: "E2:E500", values: COLUMNS.map((c) => c[0]) }] },
+      Items: { name: "Items", kind: "edit",
+        widths: st.itemHead.map((k) => (k === "Box" ? 8 : k === valueOf(st, "ItemColumn") ? 42 : k === valueOf(st, "ChapterColumn") ? 50 : list(valueOf(st, "StageColumns")).includes(k) ? 8 : 18)),
+        rows: [st.itemHead.slice()].concat(st.items.map((it) => st.itemHead.map((k) => it[k] || ""))) },
+    };
+    const names = st.order && st.order.length ? st.order.slice() : ["Help", "Settings", "Boxes", "Items"];
+    for (const n of ["Settings", "Boxes", "Items"]) if (!names.some((x) => x.toLowerCase() === n.toLowerCase())) names.push(n);
+    const out = [];
+    for (const n of names) {
+      const std = ["Settings", "Boxes", "Items"].find((x) => x.toLowerCase() === n.toLowerCase());
+      if (std) { out.push(made[std]); continue; }
+      const ex = st.extra.find((e) => e.name === n);
+      if (ex) out.push({ name: n, kind: /^help$/i.test(n) ? "help" : "edit", widths: /^help$/i.test(n) ? [18, 110] : [], rows: ex.rows.map((r) => (r || []).slice()) });
+      else if (/^help$/i.test(n)) out.push({ name: "Help", kind: "help", widths: [18, 110], rows: SHORT_HELP });
+    }
+    return out;
+  }
+
+  function valueOf(st, key) { const s = st.settings.find((x) => x.key === key); return s ? s.value : ProFlow.DEFAULTS[key]; }
+  function setValue(st, key, value) {
+    const s = st.settings.find((x) => x.key === key);
+    if (s) s.value = value; else st.settings.push({ key, value });
+  }
+
+  function starter() {
+    const D = ProFlow.DEFAULTS;
+    const settings = Object.keys(D).map((k) => ({ key: k, value: k === "Title" ? "New process" : k === "Version" ? "v1" : D[k] }));
+    const box = (ID, Type, Label, Row, Next) => ({ ID, Type, Label, Row: String(Row), Column: "C", Next, "If no": "", Note: "" });
+    const boxes = [box("IN", "Start", "Inputs", 1, "P1"), box("P1", "Step", "1  First step", 2, "G1"), box("G1", "Gate", "Everything in place?", 3, "OUT [Yes]"), box("OUT", "End", "Done", 4, "")];
+    boxes[2]["If no"] = "P1";
+    const item = {};
+    for (const k of ITEM_HEAD) item[k] = "";
+    Object.assign(item, { Box: "P1", Prelim: "A", Release: "B", Deliverable: "First deliverable" });
+    return { settings, boxHead: BOX_HEAD.slice(), boxes, itemHead: ITEM_HEAD.slice(), items: [item], extra: [], order: ["Help", "Settings", "Boxes", "Items"] };
+  }
+
+  /* ---------------- pasted AI answers ---------------- */
+
+  /**
+   * Reads an AI assistant's answer (see AI_PROMPT.md): a Boxes table (header starts with ID), an Items table (header starts
+   * with Box) and Title / Version / GateNote lines. Tables may be tab-separated or Markdown (| a | b |). Returns
+   * { sheets, notes } where notes are the lines under "Check these". Throws when there is no Boxes table.
+   */
+  function parsePasted(text) {
+    const lines = String(text || "").replace(/\r/g, "").split("\n");
+    const clean = (c) => c.replace(/^\*\*(.*)\*\*$/, "$1").replace(/^`(.*)`$/, "$1").trim();
+    const splitPipes = (t) => {
+      const cells = [];
+      let cur = "";
+      for (let i = 0; i < t.length; i++) {
+        if (t[i] === "\\" && t[i + 1] === "|") { cur += "|"; i++; }
+        else if (t[i] === "|") { cells.push(cur); cur = ""; }
+        else cur += t[i];
+      }
+      cells.push(cur);
+      return cells;
+    };
+    const cellsOf = (line) => {
+      if (line.includes("\t")) return line.split("\t").map(clean);
+      const t = line.trim();
+      if (/^\|.*\|$/.test(t)) {
+        if (/^\|[\s:|-]+\|$/.test(t)) return "sep";
+        return splitPipes(t.slice(1, -1)).map(clean);
+      }
+      return null;
+    };
+    const isHead = (cells, first) => Array.isArray(cells) && cells[0] && cells[0].toLowerCase() === first;
+    const grab = (i, head) => {
+      const rows = [head];
+      for (let j = i + 1; j < lines.length; j++) {
+        const c = cellsOf(lines[j]);
+        if (c === "sep") continue;
+        if (!c) { if (/^\s*```/.test(lines[j]) || !lines[j].trim()) { if (rows.length > 1) break; continue; } break; }
+        if (isHead(c, "id") || isHead(c, "box")) break;
+        rows.push(c);
+      }
+      // Markdown tables split a Chapters cell at its | marks: put the extra cells back together
+      const ci = head.indexOf("Chapters");
+      return rows.map((r, k) => (k && ci >= 0 && r.length > head.length ? r.slice(0, ci).concat([r.slice(ci, ci + 1 + r.length - head.length).join(" | ")], r.slice(ci + 1 + r.length - head.length)) : r));
+    };
+    let boxes = null, items = null;
+    const settings = [["Key", "Value"]], notes = [];
+    const known = Object.keys(ProFlow.DEFAULTS);
+    let inNotes = false;
+    for (let i = 0; i < lines.length; i++) {
+      const c = cellsOf(lines[i]);
+      if (!boxes && isHead(c, "id") && c.some((x) => x.toLowerCase() === "type")) { boxes = grab(i, c); continue; }
+      if (!items && isHead(c, "box") && c.length > 1) { items = grab(i, c); continue; }
+      const kv = Array.isArray(c) && c.length >= 2 ? c : (lines[i].match(/^\s*([A-Za-z]+)\s*:\s*(.*)$/) || []).slice(1);
+      if (kv.length >= 2 && known.includes(kv[0]) && !/^\s*-/.test(lines[i])) { settings.push([kv[0], kv[1] || ""]); continue; }
+      if (/check these/i.test(lines[i])) { inNotes = true; continue; }
+      if (inNotes && lines[i].trim() && !/^\s*```/.test(lines[i])) notes.push(lines[i].trim().replace(/^[-*•]\s*/, ""));
+    }
+    if (!boxes || boxes.length < 2) throw new Error("No Boxes table found. Paste the whole answer, including the table that starts with the columns ID, Type, Label.");
+    const sheets = { Settings: settings, Boxes: boxes, Items: items || [ITEM_HEAD.slice()] };
+    return { sheets, notes };
+  }
+
+  /* ---------------- drafts in this browser ---------------- */
+
+  const newDraftId = () => "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  function readDrafts() {
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFTS_KEY) || "null");
+      if (d && Array.isArray(d.list)) return d;
+    } catch (e) { /* fall through */ }
+    const list = [];
+    try {   // the single draft kept by version 0.4
+      const o = JSON.parse(localStorage.getItem(OLD_DRAFT_KEY) || "null");
+      if (o && o.st && Array.isArray(o.st.boxes)) list.push({ id: newDraftId(), t: o.t || Date.now(), dirty: !!o.dirty, file: "", st: o.st });
+    } catch (e) { /* none */ }
+    return { current: list[0] ? list[0].id : null, list };
+  }
+  function writeDrafts(d) {
+    d.list.sort((a, b) => b.t - a.t);
+    while (d.list.length > MAX_DRAFTS) {   // drop the oldest saved draft first, then the oldest of all
+      let i = -1;
+      for (let k = d.list.length - 1; k >= 0; k--) if (!d.list[k].dirty && d.list[k].id !== d.current) { i = k; break; }
+      if (i < 0) i = d.list.length - 1;
+      d.list.splice(i, 1);
+    }
+    try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(d)); return true; } catch (e) { return false; }
+  }
+
+  /* ---------------- the editor ---------------- */
+
+  function init(root, hooks) {
+    let st = null;          // the chart being edited
+    let draftId = null;     // its draft in this browser
+    let fileName = "";      // the file it came from or was last saved to
+    let sel = null;         // selected box ID
+    let tab = "boxes";
+    let undo = [], redo = [];
+    let pending = null;     // snapshot taken when a field gets focus; pushed to undo on its first edit
+    let dirty = false;      // changed since the last save, download or file open
+    let savedAt = null;
+    let message = "";
+    let find = { text: "", replace: "", scope: "rows", matchCase: false, filter: "" };
+
+    const snap = () => JSON.stringify({ st, sel });
+    const byId = (id) => st.boxes.find((b) => b.ID === id);
+
+    function saveDraft() {
+      if (!st) return;
+      const d = readDrafts();
+      let e = d.list.find((x) => x.id === draftId);
+      if (!e) { e = { id: draftId || (draftId = newDraftId()) }; d.list.push(e); }
+      Object.assign(e, { t: Date.now(), dirty, file: fileName, title: valueOf(st, "Title"), st });
+      d.current = draftId;
+      savedAt = writeDrafts(d) ? new Date() : null;
+    }
+
+    function emit() { hooks.onChange && hooks.onChange(); }
+
+    /** A structural change: undo point, apply, redraw the editor and the chart. */
+    function change(fn) {
+      undo.push(snap()); if (undo.length > 200) undo.shift();
+      redo = [];
+      pending = null;
+      fn();
+      dirty = true;
+      saveDraft();
+      render();
+      emit();
+    }
+    /** A typed edit in a field: one undo point per visit to the field. */
+    function typed(fn, full) {
+      if (pending) { undo.push(pending); if (undo.length > 200) undo.shift(); redo = []; pending = null; }
+      fn();
+      dirty = true;
+      saveDraft();
+      if (full) render(); else { renderList(); renderStatus(); }
+      emit();
+    }
+    const field = (attrs) => Object.assign({ onfocus: () => { pending = snap(); } }, attrs);
+
+    function restore(s) {
+      const o = JSON.parse(s);
+      st = o.st; sel = o.sel; pending = null; dirty = true;
+      saveDraft(); render(); emit();
+      hooks.onSelect && hooks.onSelect(sel);
+    }
+    function doUndo() { if (!undo.length) return; redo.push(snap()); restore(undo.pop()); }
+    function doRedo() { if (!redo.length) return; undo.push(snap()); restore(redo.pop()); }
+
+    /** Starts editing another chart: it gets its own draft, and undo starts afresh. */
+    function begin(next, opts) {
+      opts = opts || {};
+      st = next;
+      undo = []; redo = []; pending = null;
+      sel = opts.sel || null; tab = "boxes"; message = opts.message || "";
+      fileName = opts.file || "";
+      dirty = !!opts.dirty;
+      const d = readDrafts();
+      // the same file opened again reuses its draft, unless that draft holds unsaved changes
+      const same = fileName && d.list.find((x) => x.file === fileName && !x.dirty);
+      draftId = opts.draftId || (same ? same.id : newDraftId());
+      saveDraft(); render(); emit();
+      hooks.onSelect && hooks.onSelect(sel);
+    }
+
+    /* ---------- box operations ---------- */
+
+    function newId(type) {
+      const p = ID_PREFIX[type] || "B";
+      if (!byId(p) && type !== "Step" && type !== "Gate" && type !== "Wait" && type !== "Other") return p;
+      for (let i = 1; ; i++) if (!byId(p + i)) return p + i;
+    }
+
+    /** Rows renumbered 1, 2, 3... in their current order (boxes that share a row keep sharing it). */
+    function renumber() {
+      const rs = [...new Set(st.boxes.map((b) => num(b.Row)))].sort((a, b) => a - b);
+      const map = new Map(rs.map((r, i) => [r, i + 1]));
+      for (const b of st.boxes) b.Row = String(map.get(num(b.Row)));
+    }
+    const rowsOf = () => [...new Set(st.boxes.map((b) => num(b.Row)))].sort((a, b) => a - b);
+    const mates = (b) => st.boxes.filter((x) => x !== b && num(x.Row) === num(b.Row) && x.Column !== "S");
+    /** After a box leaves a row, a single box left behind goes back to the centre line. */
+    function settle(row) {
+      const left = st.boxes.filter((x) => num(x.Row) === row && x.Column !== "S");
+      if (left.length === 1 && (left[0].Column === "L" || left[0].Column === "R")) left[0].Column = "C";
+    }
+
+    /** Up or down one row. A box beside others first gets a row of its own; a box alone swaps places with the next row. */
+    function moveBox(b, dir) {
+      change(() => {
+        const r = num(b.Row);
+        if (b.Column !== "S" && mates(b).length) {
+          b.Row = String(r + dir * 0.5);
+          b.Column = "C";
+          settle(r);
+        } else {
+          const rs = rowsOf(), j = rs.indexOf(r) + dir;
+          if (j < 0 || j >= rs.length) return;
+          const other = rs[j];
+          if (b.Column === "S") b.Row = String(other);
+          else for (const x of st.boxes) {
+            if (num(x.Row) === other) x.Row = String(r);
+            else if (num(x.Row) === r) x.Row = String(other);
+          }
+        }
+        renumber();
+      });
+      hooks.onSelect && hooks.onSelect(sel);
+    }
+
+    /** Puts a box beside the boxes in the row above or below, to the right of them. */
+    function joinRow(b, dir) {
+      change(() => {
+        const r = num(b.Row), rs = rowsOf(), j = rs.indexOf(r) + dir;
+        if (j < 0 || j >= rs.length) return;
+        const other = rs[j];
+        const there = st.boxes.filter((x) => num(x.Row) === other && x.Column !== "S");
+        // boxes side by side do not point at each other: b takes over the arrows of the box it now runs parallel to
+        const linksOf = (x) => ProFlow.parseLinks(x.Next);
+        for (const x of there) {
+          if (linksOf(x).some((l) => l.to === b.ID && !l.after)) {   // x -> b, b joins x's row: x's sources also point to b
+            x.Next = fmtLinks(linksOf(x).filter((l) => l.to !== b.ID));
+            for (const y of st.boxes) {
+              const ls = linksOf(y);
+              const into = ls.find((l) => l.to === x.ID && !l.after && num(y.Row) < num(x.Row));
+              if (into && !ls.some((l) => l.to === b.ID)) y.Next = fmtLinks(ls.concat({ to: b.ID, label: into.label, after: false }));
+            }
+            if (!linksOf(b).length) b.Next = fmtLinks(linksOf(x).filter((l) => !l.after && byId(l.to) && num(byId(l.to).Row) > num(x.Row)));
+            if (!linksOf(x).length) x.Next = fmtLinks(linksOf(b).filter((l) => !l.after && byId(l.to) && num(byId(l.to).Row) > other));
+          }
+          if (linksOf(b).some((l) => l.to === x.ID && !l.after)) {   // b -> x, b joins x's row: b points where x points
+            const outs = linksOf(x).filter((l) => !l.after && byId(l.to) && num(byId(l.to).Row) > num(x.Row));
+            const mine = linksOf(b).filter((l) => l.to !== x.ID);
+            for (const o of outs) if (!mine.some((l) => l.to === o.to)) mine.push({ to: o.to, label: o.label, after: false });
+            b.Next = fmtLinks(mine);
+          }
+        }
+        if (there.length === 1 && there[0].Column === "C") there[0].Column = "L";
+        b.Row = String(other);
+        b.Column = there.length ? "R" : "C";
+        st.boxes.splice(st.boxes.indexOf(b), 1);
+        const last = there.length ? Math.max(...there.map((x) => st.boxes.indexOf(x))) : st.boxes.length - 1;
+        st.boxes.splice(last + 1, 0, b);
+        settle(r);
+        renumber();
+      });
+      hooks.onSelect && hooks.onSelect(sel);
+    }
+
+    /** Adds a box after the selected one (rows below move down one, its forward arrows move to the new box), or at the bottom. */
+    function addBox(type) {
+      change(() => {
+        const s = byId(sel);
+        const id = newId(type);
+        const nb = {};
+        for (const k of st.boxHead) nb[k] = "";
+        Object.assign(nb, { ID: id, Type: type, Label: NEW_LABEL[type], Column: "C" });
+        if (s) {
+          const r = num(s.Row);
+          const links = ProFlow.parseLinks(s.Next);
+          const fwd = links.filter((l) => !l.after && byId(l.to) && num(byId(l.to).Row) > r);
+          const keep = links.filter((l) => !fwd.includes(l));
+          let label = "";
+          if (s.Type === "Gate" && fwd.length && fwd.every((l) => l.label === fwd[0].label)) { label = fwd[0].label; fwd.forEach((l) => (l.label = "")); }
+          if (type !== "Other") {
+            nb.Next = fmtLinks(fwd);
+            s.Next = fmtLinks([{ to: id, label, after: false }].concat(keep));
+          } else nb.Column = "S";
+          for (const b of st.boxes) if (num(b.Row) > r) b.Row = String(num(b.Row) + 1);
+          nb.Row = String(type === "Other" ? r : r + 1);
+          if (type !== "Other" && (s.Column === "L" || s.Column === "R")) nb.Column = s.Column;
+          st.boxes.splice(st.boxes.indexOf(s) + 1, 0, nb);
+        } else {
+          nb.Row = String(st.boxes.length ? Math.max(...st.boxes.map((b) => num(b.Row))) + 1 : 1);
+          if (type === "Other") nb.Column = "S";
+          st.boxes.push(nb);
+        }
+        sel = id;
+      });
+      hooks.onSelect && hooks.onSelect(sel);
+    }
+
+    /** Deletes a box and its items. Arrows into it are joined to the boxes it pointed to, other links to it are removed. */
+    function deleteBox(id) {
+      change(() => {
+        const x = byId(id);
+        if (!x) return;
+        const out = ProFlow.parseLinks(x.Next).filter((l) => !l.after && byId(l.to) && num(byId(l.to).Row) > num(x.Row));
+        for (const b of st.boxes) {
+          if (b === x) continue;
+          const nx = [];
+          for (const l of ProFlow.parseLinks(b.Next)) {
+            if (l.to !== id) { nx.push(l); continue; }
+            if (!l.after && num(b.Row) < num(x.Row))
+              for (const o of out) if (o.to !== b.ID && !nx.some((n) => n.to === o.to)) nx.push({ to: o.to, label: l.label || o.label, after: false });
+          }
+          if (ProFlow.parseLinks(b.Next).some((l) => l.to === id)) b.Next = fmtLinks(nx);
+          const no = ProFlow.parseLinks(b["If no"]);
+          if (no.some((l) => l.to === id)) b["If no"] = fmtLinks(no.filter((l) => l.to !== id));
+        }
+        const row = num(x.Row);
+        st.boxes.splice(st.boxes.indexOf(x), 1);
+        st.items = st.items.filter((it) => it.Box !== id);
+        settle(row);
+        sel = null;
+      });
+      hooks.onSelect && hooks.onSelect(null);
+    }
+
+    /** New ID: every arrow and item that pointed to the old ID follows. */
+    function renameBox(oldId, newIdValue) {
+      const v = newIdValue.trim();
+      if (!v || v === oldId) return false;
+      if (byId(v)) { message = `There is already a box called "${v}".`; render(); return false; }
+      if (/[;\[\]\s]/.test(v)) { message = "A box ID cannot contain spaces, ; [ or ]."; render(); return false; }
+      change(() => {
+        byId(oldId).ID = v;
+        for (const b of st.boxes)
+          for (const k of ["Next", "If no"]) {
+            const ls = ProFlow.parseLinks(b[k]);
+            if (ls.some((l) => l.to === oldId)) b[k] = fmtLinks(ls.map((l) => (l.to === oldId ? Object.assign(l, { to: v }) : l)));
+          }
+        for (const it of st.items) if (it.Box === oldId) it.Box = v;
+        sel = v;
+      });
+      hooks.onSelect && hooks.onSelect(sel);
+      return true;
+    }
+
+    /* ---------- rendering the panel ---------- */
+
+    let listEl = null, gridEl = null, countEl = null;
+
+    function render() {
+      const scroll = root.scrollTop;
+      root.innerHTML = "";
+      listEl = gridEl = countEl = null;
+      if (!st) {
+        root.append(h("div", { class: "ed-empty" },
+          h("p", null, "Build a chart here, step by step, open an Excel file made from the template, or paste an answer from Copilot."),
+          h("button", { class: "primary", onclick: () => api.newChart() }, "Start a new chart")));
+        return;
+      }
+      const tabBtn = (id, text) => h("button", { class: tab === id ? "on" : "", onclick: () => { tab = id; render(); } }, text);
+      const tabs = h("div", { class: "ed-tabs" },
+        tabBtn("boxes", "Boxes"), tabBtn("rows", "Table rows"), tabBtn("settings", "Settings"),
+        h("span", { class: "grow" }),
+        h("button", { title: "Undo (Ctrl+Z)", disabled: !undo.length, onclick: doUndo }, "↶"),
+        h("button", { title: "Redo (Ctrl+Y)", disabled: !redo.length, onclick: doRedo }, "↷"));
+      root.append(tabs, h("div", { class: "ed-status", id: "ed-status" }));
+      if (message) root.append(h("div", { class: "ed-msg" }, message, " ", h("button", { class: "link", onclick: () => { message = ""; render(); } }, "OK")));
+      if (tab === "boxes") renderBoxes(); else if (tab === "rows") renderRows(); else renderSettings();
+      renderStatus();
+      root.scrollTop = scroll;
+    }
+
+    function renderStatus() {
+      const el = root.querySelector("#ed-status");
+      if (!el) return;
+      el.textContent = (fileName ? fileName + " · " : "Not saved to a file yet · ") + (dirty ? "unsaved changes" : "saved") +
+        (savedAt ? " · draft kept in this browser" : " · this browser could not keep a draft");
+      el.classList.toggle("dirty", dirty);
+    }
+
+    function sortedBoxes() {
+      return st.boxes.slice().sort((a, b) => num(a.Row) - num(b.Row) || "SLCR".indexOf(a.Column || "C") - "SLCR".indexOf(b.Column || "C"));
+    }
+
+    function renderBoxes() {
+      const s = byId(sel);
+      root.append(h("div", { class: "ed-add" },
+        h("span", { class: "muted" }, s ? `Add after ${s.ID}:` : "Add at the bottom:"),
+        ...TYPES.map((t) => h("button", { class: "t-" + t.toLowerCase(), title: t === "Other" ? "Work in another process, drawn left of the flow" : "", onclick: () => addBox(t) }, "+ " + t))));
+      listEl = h("div", { class: "ed-list", tabindex: "0", title: "↑ ↓ select a box · Alt+↑ ↓ move it" });
+      root.append(listEl);
+      renderList();
+      if (s) renderDetail(s);
+      else root.append(h("p", { class: "muted pad" }, "Click a box in the list or in the chart to edit it. Arrow keys move through the list."));
+    }
+
+    function renderList() {
+      if (!listEl) return;
+      listEl.innerHTML = "";
+      listEl.append(h("table", null,
+        h("thead", null, h("tr", null, h("th", null, "Row"), h("th", null, "Col"), h("th", null, "Type"), h("th", null, "ID"), h("th", null, "Label"))),
+        h("tbody", null, sortedBoxes().map((b) => h("tr", { class: (b.ID === sel ? "sel " : "") + "t-" + String(b.Type || "step").toLowerCase(), "data-id": b.ID, onclick: () => api.select(b.ID === sel ? null : b.ID, true) },
+          h("td", null, b.Row), h("td", null, b.Column || "C"), h("td", null, h("span", { class: "badge" }, b.Type || "Step")), h("td", null, b.ID), h("td", null, short(b.Label, 48)))))));
+    }
+
+    function linkEditor(b, key, title, hint, isNext) {
+      const links = ProFlow.parseLinks(b[key]);
+      const others = st.boxes.filter((x) => x.ID !== b.ID);
+      const save = () => typed(() => { b[key] = fmtLinks(links); });
+      const wrap = h("div", { class: "ed-links" });
+      links.forEach((l, i) => {
+        const opts = others.map((x) => h("option", { value: x.ID }, `${x.ID}  ${short(x.Label, 30)}`));
+        if (!byId(l.to)) opts.unshift(h("option", { value: l.to }, `${l.to} (missing)`));
+        wrap.append(h("div", { class: "ed-link" },
+          h("span", { class: "arrow" }, "→"),
+          h("select", field({ value: l.to, onchange: (e) => { l.to = e.target.value; save(); } }), opts),
+          h("input", field({ value: l.label, placeholder: "label (optional)", oninput: (e) => { l.label = e.target.value.replace(/[\[\];]/g, ""); save(); } })),
+          isNext ? h("label", { class: "after", title: "Enter the line just below this box, before it splits (for a loop back into a split)" },
+            h("input", field({ type: "checkbox", checked: l.after, onchange: (e) => { l.after = e.target.checked; save(); } })), "below split") : null,
+          h("button", { class: "x", title: "Remove this arrow", onclick: () => change(() => { links.splice(i, 1); b[key] = fmtLinks(links); }) }, "✕")));
+      });
+      const suggest = () => {
+        const below = st.boxes.filter((x) => num(x.Row) > num(b.Row) && !links.some((l) => l.to === x.ID)).sort((p, q) => num(p.Row) - num(q.Row));
+        const above = st.boxes.filter((x) => x.ID !== b.ID && num(x.Row) < num(b.Row) && !links.some((l) => l.to === x.ID)).sort((p, q) => num(q.Row) - num(p.Row));
+        return (isNext ? below[0] || above[0] : above.find((x) => x.Type === "Step") || above[0] || below[0]) || others[0];
+      };
+      wrap.append(h("button", { class: "small", disabled: !others.length,
+        onclick: () => change(() => { const t = suggest(); links.push({ to: t ? t.ID : "", label: "", after: false }); b[key] = fmtLinks(links); }) }, "+ Add arrow"));
+      return h("div", { class: "ed-field" }, h("div", { class: "lbl" }, title, h("small", null, hint)), wrap);
+    }
+
+    function renderDetail(b) {
+      const T = b.Type || "Step";
+      const box = h("div", { class: "ed-detail t-" + T.toLowerCase() });
+      box.append(h("div", { class: "ed-head" },
+        h("b", null, `${T} ${b.ID}`),
+        h("span", { class: "grow" }),
+        h("button", { class: "danger small", onclick: () => deleteBox(b.ID) }, "Delete box"),
+        h("button", { class: "small", title: "Close", onclick: () => api.select(null, true) }, "✕")));
+      // position: move without typing row numbers
+      const rs = rowsOf(), ri = rs.indexOf(num(b.Row)), beside = b.Column !== "S" && mates(b).length > 0;
+      box.append(h("div", { class: "ed-move" },
+        h("span", { class: "muted" }, "Position:"),
+        h("button", { class: "small", disabled: ri <= 0 && !beside, title: beside ? "Take out of the side-by-side row, into its own row above" : "Swap with the row above (Alt+↑)", onclick: () => moveBox(b, -1) }, "↑ Up"),
+        h("button", { class: "small", disabled: ri >= rs.length - 1 && !beside, title: beside ? "Take out of the side-by-side row, into its own row below" : "Swap with the row below (Alt+↓)", onclick: () => moveBox(b, 1) }, "↓ Down"),
+        b.Column !== "S" ? h("button", { class: "small", disabled: ri <= 0, title: "Put this box beside the boxes in the row above (parallel)", onclick: () => joinRow(b, -1) }, "⇡ Beside row above") : null,
+        b.Column !== "S" ? h("button", { class: "small", disabled: ri >= rs.length - 1, title: "Put this box beside the boxes in the row below (parallel)", onclick: () => joinRow(b, 1) }, "⇣ Beside row below") : null));
+      const row = (...kids) => h("div", { class: "ed-row" }, ...kids);
+      const lab = (text, el, hint) => h("label", { class: "ed-field" }, h("span", { class: "lbl" }, text, hint ? h("small", null, hint) : null), el);
+      box.append(row(
+        lab("ID", h("input", field({ value: b.ID, class: "id", onchange: (e) => { if (!renameBox(b.ID, e.target.value)) e.target.value = b.ID; } }))),
+        lab("Type", h("select", field({ value: T, onchange: (e) => change(() => { b.Type = e.target.value; }) }), TYPES.map((t) => h("option", { value: t }, t)))),
+        lab("Row", h("input", field({ type: "number", step: "any", value: b.Row, class: "num", oninput: (e) => typed(() => { b.Row = e.target.value; }) }))),
+        lab("Column", h("select", field({ value: b.Column || "C", onchange: (e) => typed(() => { b.Column = e.target.value; }) }), COLUMNS.map(([v, t]) => h("option", { value: v }, `${v}  ${t}`))))));
+      const numbered = yes(valueOf(st, "NumberSteps"));
+      box.append(lab("Label", h("textarea", field({ rows: 2, value: b.Label, oninput: (e) => typed(() => { b.Label = e.target.value; }) })),
+        T === "Step" ? (numbered ? "Steps are numbered automatically (Settings)" : "Write your own numbering, e.g. 2a, or turn on automatic numbering in Settings") : ""));
+      if (T !== "Start")
+        box.append(lab("Note", h("textarea", field({ rows: T === "Step" ? 3 : 2, value: b.Note, oninput: (e) => typed(() => { b.Note = e.target.value; }) })), NOTE_HINT[T] || ""));
+      box.append(linkEditor(b, "Next", "Arrows out", "An arrow to an earlier row is drawn as a loop.", true));
+      if (T === "Gate" || b["If no"])
+        box.append(linkEditor(b, "If no", "If no (rework)", `Dashed orange. Empty label: "${valueOf(st, "ReworkLabel")}".`, false));
+      for (const k of st.boxHead.filter((k) => !BOX_HEAD.includes(k)))
+        box.append(lab(k, h("input", field({ value: b[k], oninput: (e) => typed(() => { b[k] = e.target.value; }) }))));
+      if (T === "Step") box.append(itemsEditor(b));
+      else if (st.items.some((it) => it.Box === b.ID))
+        box.append(h("p", { class: "warn" }, "This box has table rows, but only Step boxes show a table. Change the type back to Step, or delete the box to remove them."));
+      root.append(box);
+    }
+
+    /** One cell of an item row: a stage select for stage columns, else a text field. */
+    function itemCell(it, k) {
+      const S = (key) => valueOf(st, key);
+      const stageCols = list(S("StageColumns")), stages = list(S("Stages"));
+      if (stageCols.includes(k)) {
+        const opts = [""].concat(stages);
+        if (it[k] && !opts.includes(it[k])) opts.push(it[k]);
+        return h("select", field({ class: "stage", value: it[k], onchange: (e) => typed(() => { it[k] = e.target.value; }) }), opts.map((o) => h("option", { value: o }, o || "–")));
+      }
+      const ph = k === S("ChapterColumn") ? "1 Intro | 2 Design" : k === S("PointerColumn") ? "owner, if elsewhere" : "";
+      const hit = find.text && (find.matchCase ? String(it[k] || "").includes(find.text) : String(it[k] || "").toLowerCase().includes(find.text.toLowerCase()));
+      return h("input", field({ value: it[k], placeholder: ph, class: (k === S("ItemColumn") ? "name" : k === S("ChapterColumn") ? "chap" : "") + (hit ? " hit" : ""),
+        oninput: (e) => typed(() => { it[k] = e.target.value; }) }));
+    }
+
+    function moveItem(group, it, d) {
+      change(() => {
+        const j = group.indexOf(it) + d;
+        if (j < 0 || j >= group.length) return;
+        const a = st.items.indexOf(it), c = st.items.indexOf(group[j]);
+        [st.items[a], st.items[c]] = [st.items[c], st.items[a]];
+      });
+    }
+    function addItem(boxId, group) {
+      change(() => {
+        const it = {};
+        for (const k of st.itemHead) it[k] = "";
+        it.Box = boxId;
+        const last = group[group.length - 1];
+        st.items.splice(last ? st.items.indexOf(last) + 1 : st.items.length, 0, it);
+      });
+    }
+    const rowActs = (group, it, i) => h("td", { class: "acts" },
+      h("button", { class: "small", title: "Move up", disabled: i === 0, onclick: () => moveItem(group, it, -1) }, "↑"),
+      h("button", { class: "small", title: "Move down", disabled: i === group.length - 1, onclick: () => moveItem(group, it, 1) }, "↓"),
+      h("button", { class: "small x", title: "Delete row", onclick: () => change(() => { st.items.splice(st.items.indexOf(it), 1); }) }, "✕"));
+
+    function itemsEditor(b) {
+      const cols = st.itemHead.filter((k) => k !== "Box");
+      const mine = st.items.filter((it) => it.Box === b.ID);
+      const table = h("div", { class: "ed-items" }, h("table", null,
+        h("thead", null, h("tr", null, cols.map((k) => h("th", null, k)), h("th", null, ""))),
+        h("tbody", null, mine.map((it, i) => h("tr", null, cols.map((k) => h("td", null, itemCell(it, k))), rowActs(mine, it, i))))));
+      const add = h("button", { class: "small", onclick: () => addItem(b.ID, mine) }, "+ Add row");
+      return h("div", { class: "ed-field" }, h("div", { class: "lbl" }, "Table", h("small", null, "Columns are set under Settings; all rows of all steps are under Table rows.")), table, add);
+    }
+
+    /* ---------- Table rows: every step's rows in one grid, with find and replace ---------- */
+
+    function matchCount() {
+      if (!find.text) return 0;
+      const re = new RegExp(escRe(find.text), find.matchCase ? "g" : "gi");
+      const count = (v) => (String(v || "").match(re) || []).length;
+      let n = 0;
+      for (const it of st.items) for (const k of st.itemHead) if (k !== "Box") n += count(it[k]);
+      if (find.scope === "all") for (const b of st.boxes) n += count(b.Label) + count(b.Note);
+      return n;
+    }
+    function replaceAll() {
+      if (!find.text) return;
+      const re = new RegExp(escRe(find.text), find.matchCase ? "g" : "gi");
+      const n = matchCount();
+      if (!n) { message = `No "${find.text}" found.`; render(); return; }
+      change(() => {
+        const rep = (v) => String(v || "").replace(re, () => find.replace);
+        for (const it of st.items) for (const k of st.itemHead) if (k !== "Box") it[k] = rep(it[k]);
+        if (find.scope === "all") for (const b of st.boxes) { b.Label = rep(b.Label); b.Note = rep(b.Note); }
+        message = `Replaced ${n} time${n === 1 ? "" : "s"}. Undo (↶) takes it back.`;
+      });
+    }
+
+    function renderRows() {
+      const steps = sortedBoxes().filter((b) => (b.Type || "Step") === "Step");
+      const bar = h("div", { class: "ed-find" },
+        h("input", { value: find.text, placeholder: "Find", oninput: (e) => { find.text = e.target.value; renderGrid(); } }),
+        h("input", { value: find.replace, placeholder: "Replace with", oninput: (e) => { find.replace = e.target.value; } }),
+        h("select", { value: find.scope, title: "Where to replace", onchange: (e) => { find.scope = e.target.value; renderGrid(); } },
+          h("option", { value: "rows" }, "in table rows"), h("option", { value: "all" }, "in rows, labels and notes")),
+        h("label", { class: "after" }, h("input", { type: "checkbox", checked: find.matchCase, onchange: (e) => { find.matchCase = e.target.checked; renderGrid(); } }), "Match case"),
+        (countEl = h("span", { class: "muted" })),
+        h("button", { class: "small", onclick: replaceAll }, "Replace all"));
+      const filter = h("div", { class: "ed-filter" }, h("span", { class: "muted" }, "Show:"),
+        h("select", { value: find.filter, onchange: (e) => { find.filter = e.target.value; renderGrid(); } },
+          h("option", { value: "" }, "All steps"), steps.map((b) => h("option", { value: b.ID }, `${b.ID}  ${short(b.Label, 36)}`))));
+      gridEl = h("div", { class: "ed-items ed-grid" });
+      root.append(bar, filter, gridEl);
+      renderGrid();
+    }
+
+    function renderGrid() {
+      if (!gridEl) return;
+      if (countEl) countEl.textContent = find.text ? `${matchCount()} found` : "";
+      gridEl.innerHTML = "";
+      const steps = sortedBoxes().filter((b) => (b.Type || "Step") === "Step");
+      const order = new Map(sortedBoxes().map((b, i) => [b.ID, i]));
+      const cols = st.itemHead.filter((k) => k !== "Box");
+      const shown = st.items.filter((it) => !find.filter || it.Box === find.filter)
+        .sort((a, b) => (order.has(a.Box) ? order.get(a.Box) : 1e9) - (order.has(b.Box) ? order.get(b.Box) : 1e9) || st.items.indexOf(a) - st.items.indexOf(b));
+      const boxSel = (it) => {
+        const opts = steps.map((b) => h("option", { value: b.ID }, b.ID));
+        if (!steps.some((b) => b.ID === it.Box)) opts.unshift(h("option", { value: it.Box }, `${it.Box || "?"} (not a step)`));
+        return h("select", field({ value: it.Box, class: "boxsel", onchange: (e) => typed(() => { it.Box = e.target.value; }, true) }), opts);
+      };
+      gridEl.append(h("table", null,
+        h("thead", null, h("tr", null, h("th", null, "Step"), cols.map((k) => h("th", null, k)), h("th", null, ""))),
+        h("tbody", null, shown.map((it) => {
+          const group = st.items.filter((x) => x.Box === it.Box);
+          return h("tr", null, h("td", null, boxSel(it)), cols.map((k) => h("td", null, itemCell(it, k))), rowActs(group, it, group.indexOf(it)));
+        }))));
+      const target = find.filter || (steps[steps.length - 1] || {}).ID;
+      if (target) gridEl.append(h("button", { class: "small", onclick: () => addItem(target, st.items.filter((x) => x.Box === target)) }, `+ Add row to ${target}`));
+      else gridEl.append(h("p", { class: "muted pad" }, "Add a Step box first: table rows belong to steps."));
+    }
+
+    /* ---------- Settings ---------- */
+
+    function renderSettings() {
+      const S = (k) => valueOf(st, k);
+      const textField = (key, opts) => h("label", { class: "ed-field" },
+        h("span", { class: "lbl" }, SETTING_NAME[key] || key, h("small", null, SETTING_HELP[key] || "")),
+        h((opts || {}).area ? "textarea" : "input", field({ value: S(key), rows: (opts || {}).area ? 2 : null, placeholder: ProFlow.DEFAULTS[key] || "",
+          oninput: (e) => typed(() => setValue(st, key, e.target.value)) })));
+      const section = (title, ...kids) => { root.append(h("h3", null, title), h("div", { class: "ed-settings" }, ...kids)); };
+
+      section("Chart", textField("Title"), textField("Version"),
+        h("label", { class: "ed-check" }, h("input", field({ type: "checkbox", checked: yes(S("NumberSteps")), onchange: (e) => change(() => setValue(st, "NumberSteps", e.target.checked ? "Yes" : "No")) })),
+          " Number steps automatically ", h("small", { class: "muted" }, "1, 2, 3a, 3b... from their rows; typed numbers are replaced")),
+        textField("GateNote"), textField("ReworkLabel"));
+      section("Revision block", h("p", { class: "muted" }, "Shown bottom right of the chart, and so in PNG, SVG and print, when any of these is filled in."),
+        textField("DocumentNo"), textField("Date"), textField("Owner"), textField("ApprovedBy"));
+
+      // stages: letter + colour, one row each
+      const stages = list(S("Stages")), colours = list(S("StageColours"));
+      const saveStages = (ls, cs) => { setValue(st, "Stages", ls.join(", ")); setValue(st, "StageColours", cs.join(", ")); };
+      const stageRows = h("div", { class: "ed-cols" });
+      stages.forEach((s, i) => stageRows.append(h("div", { class: "ed-link" },
+        h("input", field({ value: s, class: "letter", maxlength: "3", onchange: (e) => change(() => { const ls = stages.slice(); ls[i] = e.target.value.trim() || s; saveStages(ls, colours); }) })),
+        h("input", field({ type: "color", value: hex6(colours[i]), title: colours[i] || "", oninput: (e) => typed(() => { const cs = stages.map((_, k) => colours[k] || "#E5E7EB"); cs[i] = e.target.value.toUpperCase(); saveStages(stages, cs); }) })),
+        h("button", { class: "small x", title: "Remove this stage", onclick: () => change(() => { saveStages(stages.filter((_, k) => k !== i), colours.filter((_, k) => k !== i)); }) }, "✕"))));
+      stageRows.append(h("button", { class: "small", onclick: () => change(() => {
+        let n = "A";
+        for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") if (!stages.includes(c)) { n = c; break; }
+        saveStages(stages.concat(n), stages.map((_, k) => colours[k] || "#E5E7EB").concat("#E5E7EB"));
+      }) }, "+ Add stage"));
+      section("Stages", h("p", { class: "muted" }, "Letters used in stage columns, each with its colour."), stageRows);
+
+      // table columns, each with its role
+      const names = st.itemHead.filter((k) => k !== "Box");
+      const roleOf = (k) => (k === S("ItemColumn") ? "name" : k === S("ChapterColumn") ? "chapters" : k === S("PointerColumn") ? "pointer" : list(S("StageColumns")).includes(k) ? "stage" : "text");
+      const setRole = (k, role) => change(() => {
+        const old = roleOf(k);
+        if (old === "name") setValue(st, "ItemColumn", "");
+        if (old === "chapters") setValue(st, "ChapterColumn", "");
+        if (old === "pointer") setValue(st, "PointerColumn", "");
+        if (old === "stage") setValue(st, "StageColumns", list(S("StageColumns")).filter((x) => x !== k).join(", "));
+        if (role === "name") setValue(st, "ItemColumn", k);
+        if (role === "chapters") setValue(st, "ChapterColumn", k);
+        if (role === "pointer") setValue(st, "PointerColumn", k);
+        if (role === "stage") setValue(st, "StageColumns", list(S("StageColumns")).concat(k).join(", "));
+      });
+      const cols = h("div", { class: "ed-cols" });
+      names.forEach((k, i) => {
+        const move = (d) => change(() => {
+          const a = st.itemHead.indexOf(k), c = st.itemHead.indexOf(names[i + d]);
+          [st.itemHead[a], st.itemHead[c]] = [st.itemHead[c], st.itemHead[a]];
+        });
+        cols.append(h("div", { class: "ed-link" },
+          h("input", field({ value: k, onchange: (e) => { if (!renameColumn(k, e.target.value)) e.target.value = k; } })),
+          h("select", { value: roleOf(k), title: "What the column holds", onchange: (e) => setRole(k, e.target.value) },
+            h("option", { value: "text" }, "Text"), h("option", { value: "name" }, "Name (chapters under it)"), h("option", { value: "stage" }, "Stage letter"),
+            h("option", { value: "chapters" }, "Chapters"), h("option", { value: "pointer" }, "Pointer (owner elsewhere)")),
+          h("button", { class: "small", disabled: i === 0, onclick: () => move(-1) }, "↑"),
+          h("button", { class: "small", disabled: i === names.length - 1, onclick: () => move(1) }, "↓"),
+          h("button", { class: "small x", title: "Delete column and its values", onclick: () => change(() => {
+            st.itemHead.splice(st.itemHead.indexOf(k), 1);
+            for (const it of st.items) delete it[k];
+          }) }, "✕")));
+      });
+      cols.append(h("button", { class: "small", onclick: () => change(() => {
+        let n = "New column", i = 2;
+        while (st.itemHead.includes(n)) n = "New column " + i++;
+        st.itemHead.push(n);
+        for (const it of st.items) it[n] = "";
+      }) }, "+ Add column"));
+      section("Table columns", h("p", { class: "muted" }, "The columns of every step's table, left to right. Chapters and Pointer columns are not shown as columns; renaming keeps the values."), cols);
+
+      // cell colours: per column, value -> colour
+      const rules = parseColours(S("Colours"));
+      const saveRules = () => setValue(st, "Colours", fmtColours(rules));
+      const textCols = names.filter((k) => roleOf(k) === "text" || roleOf(k) === "name");
+      const colourBox = h("div", { class: "ed-cols" });
+      rules.forEach((r, ri) => {
+        const used = [...new Set(st.items.map((it) => it[r.col]).filter(Boolean))];
+        const dl = "vals-" + ri;
+        colourBox.append(h("div", { class: "ed-rule" },
+          h("div", { class: "ed-link" }, h("span", { class: "muted" }, "Column"),
+            h("select", { value: r.col, onchange: (e) => change(() => { r.col = e.target.value; saveRules(); }) },
+              (textCols.includes(r.col) ? textCols : [r.col].concat(textCols)).map((c) => h("option", { value: c }, c))),
+            h("button", { class: "small x", title: "Remove the colours for this column", onclick: () => change(() => { rules.splice(ri, 1); saveRules(); }) }, "✕")),
+          h("datalist", { id: dl }, used.map((v) => h("option", { value: v }))),
+          ...r.values.map((v, vi) => h("div", { class: "ed-link" },
+            h("input", field({ value: v.value, list: dl, placeholder: "value, e.g. Engineer", onchange: (e) => change(() => { v.value = e.target.value.replace(/[,;=:]/g, "").trim(); saveRules(); }) })),
+            h("input", field({ type: "color", value: hex6(v.colour), oninput: (e) => typed(() => { v.colour = e.target.value; saveRules(); }) })),
+            h("button", { class: "small x", onclick: () => change(() => { r.values.splice(vi, 1); saveRules(); }) }, "✕"))),
+          h("button", { class: "small", onclick: () => change(() => { r.values.push({ value: used.find((u) => !r.values.some((x) => x.value === u)) || "Value", colour: "#A5F3FC" }); saveRules(); }) }, "+ Add value")));
+      });
+      if (textCols.length) colourBox.append(h("button", { class: "small", onclick: () => change(() => {
+        rules.push({ col: textCols.find((c) => !rules.some((r) => r.col === c)) || textCols[0], values: [] });
+        saveRules();
+      }) }, "+ Colour a column's values"));
+      section("Cell colours", h("p", { class: "muted" }, "Give chosen values a coloured cell, e.g. each role in the Lead column, so people can skim who does what. They get a legend entry."), colourBox);
+
+      section("Layout and legend", textField("VerticalGap"), textField("Seam"), textField("NameWrap"), textField("CellWrap"),
+        textField("LegendGate"), textField("LegendWait"), textField("LegendPointer"));
+      const handled = new Set(["Title", "Version", "NumberSteps", "GateNote", "ReworkLabel", "DocumentNo", "Date", "Owner", "ApprovedBy", "Stages", "StageColours",
+        "StageColumns", "ItemColumn", "ChapterColumn", "PointerColumn", "Colours", "VerticalGap", "Seam", "NameWrap", "CellWrap", "LegendGate", "LegendWait", "LegendPointer"]);
+      const extra = st.settings.filter((s) => !handled.has(s.key));
+      if (extra.length) section("Other settings in the file", ...extra.map((s) => h("label", { class: "ed-field" },
+        h("span", { class: "lbl" }, s.key, h("small", null, s.desc || "")),
+        h("input", field({ value: s.value, oninput: (e) => typed(() => { s.value = e.target.value; }) })))));
+    }
+
+    function renameColumn(oldName, newName) {
+      const v = newName.trim();
+      if (!v || v === oldName) return false;
+      if (v === "Box" || st.itemHead.includes(v)) { message = `There is already a column called "${v}".`; render(); return false; }
+      change(() => {
+        st.itemHead[st.itemHead.indexOf(oldName)] = v;
+        for (const it of st.items) { it[v] = it[oldName] || ""; delete it[oldName]; }
+        for (const s of st.settings) {
+          if (["ItemColumn", "ChapterColumn", "PointerColumn"].includes(s.key) && s.value === oldName) s.value = v;
+          if (s.key === "StageColumns") s.value = list(s.value).map((x) => (x === oldName ? v : x)).join(", ");
+          if (s.key === "Colours") s.value = s.value.split(";").map((p) => p.replace(/^(\s*)([^:]+?)(\s*:)/, (m, a, c, z) => (c === oldName ? a + v + z : m))).join(";");
+        }
+      });
+      return true;
+    }
+
+    /* ---------- keyboard ---------- */
+
+    document.addEventListener("keydown", (e) => {
+      if (!st) return;
+      const tag = (e.target.tagName || "").toLowerCase();
+      const typing = tag === "input" || tag === "textarea" || tag === "select";
+      if ((e.ctrlKey || e.metaKey) && !typing) {
+        const k = e.key.toLowerCase();
+        if (k === "z" && !e.shiftKey) { e.preventDefault(); doUndo(); }
+        else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); doRedo(); }
+        return;
+      }
+      // arrow keys in the box list: select the box above or below; with Alt, move the selected box
+      if (typing || tab !== "boxes" || (e.key !== "ArrowUp" && e.key !== "ArrowDown") || e.ctrlKey || e.metaKey) return;
+      if (!root.contains(e.target) && e.target !== document.body) return;
+      e.preventDefault();
+      const d = e.key === "ArrowUp" ? -1 : 1;
+      const b = byId(sel);
+      if (e.altKey) { if (b) moveBox(b, d); return; }
+      const order = sortedBoxes(), i = b ? order.indexOf(b) : d > 0 ? -1 : order.length;
+      const next = order[Math.max(0, Math.min(order.length - 1, i + d))];
+      if (next) { api.select(next.ID, true); const l = root.querySelector(".ed-list"); if (l) l.focus({ preventScroll: true }); }
+    });
+
+    /* ---------- public ---------- */
+
+    const api = {
+      /** Loads sheets read from an .xlsx as a new draft. Throws if the file has no Boxes sheet. */
+      load(sheets, opts) { begin(fromSheets(sheets), { file: (opts || {}).file || "" }); },
+      newChart() { begin(starter(), { sel: "P1", dirty: true }); },
+      /** An AI assistant's answer, pasted. Returns the "Check these" notes. Throws if no Boxes table is found. */
+      loadPasted(text) {
+        const { sheets, notes } = parsePasted(text);
+        const base = starter();
+        const given = fromSheets(sheets);
+        for (const s of given.settings) if (sheets.Settings.some((r) => r[0] === s.key)) setValue(base, s.key, s.value);
+        given.settings = base.settings;
+        if (!sheets.Settings.some((r) => r[0] === "Title")) setValue(given, "Title", "Process from AI");
+        given.order = ["Help", "Settings", "Boxes", "Items"];
+        begin(given, { dirty: true, message: notes.length ? "Copilot asks you to check: " + notes.join(" · ") : "" });
+        return notes;
+      },
+      /** The drafts this browser keeps, newest first. */
+      drafts() {
+        return readDrafts().list.map((d) => ({ id: d.id, title: (d.st && valueOf(d.st, "Title")) || d.title || "Untitled", file: d.file || "", t: d.t, dirty: !!d.dirty, current: d.id === draftId }));
+      },
+      openDraft(id) {
+        const d = readDrafts().list.find((x) => x.id === id);
+        if (!d) return false;
+        begin(d.st, { draftId: d.id, file: d.file, dirty: d.dirty });
+        return true;
+      },
+      deleteDraft(id) {
+        const d = readDrafts();
+        d.list = d.list.filter((x) => x.id !== id);
+        if (d.current === id) d.current = null;
+        writeDrafts(d);
+        if (id === draftId) { st = null; draftId = null; fileName = ""; sel = null; render(); emit(); }
+      },
+      /** Opens the chart from the last visit, if this browser kept one. */
+      restoreDraft() {
+        const d = readDrafts();
+        const e = d.list.find((x) => x.id === d.current) || d.list[0];
+        if (!e || !e.st || !Array.isArray(e.st.boxes)) return null;
+        begin(e.st, { draftId: e.id, file: e.file, dirty: e.dirty });
+        return new Date(e.t);
+      },
+      draftId: () => draftId,
+      sheets: () => (st ? toSheets(st) : null),
+      xlsx: () => { const sh = toXlsxSheets(st); return ProFlow.writeXlsx(sh, sh.findIndex((s) => s.name === "Boxes")); },
+      title: () => (st ? valueOf(st, "Title") + (valueOf(st, "Version") ? "_" + valueOf(st, "Version") : "") : ""),
+      fileName: () => fileName,
+      /** The chart was written to a file (or downloaded): no unsaved changes. */
+      markSaved(name) { if (name) fileName = name; dirty = false; saveDraft(); renderStatus(); },
+      isDirty: () => dirty,
+      hasChart: () => !!st,
+      selected: () => sel,
+      /** Selects a box (null: none). fromPanel: the click came from the panel, so tell the page. */
+      select(id, fromPanel) {
+        if (!st) return;
+        sel = id && byId(id) ? id : null;
+        if (sel) tab = "boxes";
+        render();
+        if (fromPanel) hooks.onSelect && hooks.onSelect(sel);
+        if (sel) { const r = root.querySelector(".ed-list tr.sel"); if (r) r.scrollIntoView({ block: "nearest" }); }
+      },
+      // for tests
+      _state: () => clone(st),
+    };
+    render();
+    return api;
+  }
+
+  global.ProFlowEditor = { init, fromSheets, toSheets, toXlsxSheets, starter, parsePasted, parseColours, fmtColours };
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>/* ProFlow page: build, open, paste or restore a chart, draw it, save it, export it. */
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const PROMPT_URL = "https://github.com/andb0p/proflow/blob/main/AI_PROMPT.md";
+  const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const canPick = "showSaveFilePicker" in window && "showOpenFilePicker" in window;   // Chrome and Edge: save over the same file
+  let current = null;    // { svg, width, height, model, problems }
+  let handle = null;     // the file the current chart is saved to (Chrome, Edge)
+  let confirmed = false; // the person agreed to write over that file
+  let lastFile = null;   // for Reload, where there is no file handle
+  let zoom = "fit";      // "fit" or a scale factor
+  let timer = null;
+
+  const editor = ProFlowEditor.init($("editor"), {
+    onChange: () => { clearTimeout(timer); timer = setTimeout(draw, 120); },
+    onSelect: highlight,
+  });
+
+  /* ---------- small helpers ---------- */
+
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  function fileBase() {
+    const base = current ? current.model.S.Title + (current.model.S.Version ? "_" + current.model.S.Version : "") : editor.title();
+    return String(base || "").replace(/[^\p{L}\p{N} ._-]+/gu, "").trim().replace(/\s+/g, "_") || "flowchart";
+  }
+  function download(blob, name) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  /** A message under the toolbar, with optional buttons: [[label, fn, primary?]]. */
+  function notice(html, opts) {
+    opts = opts || {};
+    const n = $("notice");
+    n.className = "show" + (opts.bad ? " bad" : "");
+    n.innerHTML = `<span>${html}</span>`;
+    for (const [label, fn, primary] of opts.buttons || []) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      if (primary) b.className = "primary";
+      b.onclick = () => { hideNotice(); fn(); };
+      n.appendChild(b);
+    }
+    const x = document.createElement("button");
+    x.textContent = "✕"; x.title = "Close"; x.onclick = hideNotice;
+    n.appendChild(x);
+    clearTimeout(notice.t);
+    if (opts.fade) notice.t = setTimeout(hideNotice, 6000);
+  }
+  function hideNotice() { $("notice").className = ""; $("notice").innerHTML = ""; }
+  for (const m of document.querySelectorAll("details.menu")) {   // menus close on a choice or a click elsewhere
+    m.addEventListener("click", (e) => { if (e.target.closest(".pop button, .pop a")) m.open = false; });
+  }
+  document.addEventListener("click", (e) => { for (const m of document.querySelectorAll("details.menu[open]")) if (!m.contains(e.target)) m.open = false; });
+
+  /* ---------- file handles, kept per draft (IndexedDB stores them; localStorage cannot) ---------- */
+
+  const idb = (() => {
+    let dbp = null;
+    const open = () => dbp || (dbp = new Promise((res, rej) => {
+      const r = indexedDB.open("proflow", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("handles");
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    }));
+    const run = (mode, fn) => open().then((db) => new Promise((res, rej) => {
+      const t = db.transaction("handles", mode), q = fn(t.objectStore("handles"));
+      t.oncomplete = () => res(q && q.result);
+      t.onerror = () => rej(t.error);
+    })).catch(() => null);
+    return { get: (k) => run("readonly", (s) => s.get(k)), set: (k, v) => run("readwrite", (s) => s.put(v, k)), del: (k) => run("readwrite", (s) => s.delete(k)) };
+  })();
+  async function useHandle(h, ok) {
+    handle = h || null;
+    confirmed = !!ok;
+    const id = editor.draftId();
+    if (id) { if (h) await idb.set(id, { handle: h, confirmed: !!ok }); else await idb.del(id); }
+    setButtons();
+  }
+  async function loadHandle() {
+    const v = canPick && editor.draftId() ? await idb.get(editor.draftId()) : null;
+    handle = v ? v.handle : null;
+    confirmed = v ? !!v.confirmed : false;
+    setButtons();
+  }
+  async function permitted(h, mode) {
+    const o = { mode };
+    if ((await h.queryPermission(o)) === "granted") return true;
+    return (await h.requestPermission(o)) === "granted";
+  }
+
+  /* ---------- drawing ---------- */
+
+  function showProblems(list, fatal) {
+    const box = $("problems");
+    if (!list.length) { box.style.display = "none"; box.innerHTML = ""; return; }
+    box.style.display = "block";
+    box.innerHTML = `<b>${fatal ? "Could not draw the chart" : "Drawn, but check these"}:</b><ul>` +
+      list.map((p) => (p.box ? `<li><button class="go" data-box="${esc(p.box)}" title="Show this box">${esc(p.text)}</button></li>` : `<li>${esc(p.text || p)}</li>`)).join("") + "</ul>";
+  }
+  $("problems").addEventListener("click", (e) => {
+    const b = e.target.closest("button.go");
+    if (!b) return;
+    if (document.body.classList.contains("noedit")) $("toggle").click();
+    editor.select(b.getAttribute("data-box"));
+    highlight(b.getAttribute("data-box"), true);
+  });
+
+  function setButtons() {
+    const has = !!current, chart = editor.hasChart();
+    for (const id of ["svg", "png", "copy", "print", "zin", "zout", "zfit"]) $(id).disabled = !has;
+    $("save").disabled = $("saveas").disabled = !chart;
+    $("reload").disabled = !(handle || lastFile);
+    $("save").title = handle ? `Save to ${handle.name} (Ctrl+S)` : "Save (Ctrl+S)";
+  }
+
+  /** Draws whatever the editor holds. */
+  function draw() {
+    const sheets = editor.sheets();
+    if (!sheets) {
+      current = null;
+      $("view").innerHTML = '<div id="empty">Start a <b>new chart</b>, open or drop an <b>.xlsx</b> file made with ProFlow,<br><b>paste</b> an answer from Copilot, or try the example under More.</div>';
+      showProblems([], false);
+      setButtons();
+      return;
+    }
+    try {
+      const { model } = ProFlow.buildModel(sheets);
+      if (!model.boxes.length) {
+        current = null;
+        $("view").innerHTML = '<div id="empty">No boxes yet. Add one with the <b>+ Step</b> buttons in the editor.</div>';
+        showProblems(model.issues, false);
+        setButtons();
+        return;
+      }
+      const r = ProFlow.render(model);
+      current = Object.assign(r, { model });
+      $("view").innerHTML = current.svg;
+      applyZoom();
+      showProblems(model.issues.concat(r.issues), false);
+      setButtons();
+      highlight(editor.selected());
+    } catch (e) {
+      current = null;
+      showProblems([{ text: e.message || String(e) }], true);
+      setButtons();
+    }
+  }
+
+  function highlight(id, scroll) {
+    for (const g of $("view").querySelectorAll("g.sel")) g.classList.remove("sel");
+    if (!id) return;
+    const g = Array.from($("view").querySelectorAll("g[data-box]")).find((x) => x.getAttribute("data-box") === id);
+    if (!g) return;
+    g.classList.add("sel");
+    const r = g.getBoundingClientRect(), p = $("pane").getBoundingClientRect();
+    if (scroll || r.bottom < p.top || r.top > p.bottom || r.right < p.left || r.left > p.right) g.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+  }
+
+  /* ---------- zoom ---------- */
+
+  function fitScale() {
+    if (!current) return 1;
+    const w = $("view").clientWidth - 40;
+    return Math.min(1, w / current.width);
+  }
+  function applyZoom() {
+    const svg = $("view").querySelector("svg");
+    if (!svg || !current) { $("zlevel").textContent = zoom === "fit" ? "Fit" : Math.round(zoom * 100) + "%"; return; }
+    const s = zoom === "fit" ? fitScale() : zoom;
+    svg.style.width = Math.round(current.width * s) + "px";
+    svg.style.height = Math.round(current.height * s) + "px";
+    $("zlevel").textContent = Math.round(s * 100) + "%";
+  }
+  function setZoom(z, at) {
+    const pane = $("pane"), before = zoom === "fit" ? fitScale() : zoom;
+    const next = z === "fit" ? "fit" : Math.max(0.1, Math.min(4, z));
+    // keep the point under the mouse (or the middle of the view) in place
+    const px = at ? at.x : pane.clientWidth / 2, py = at ? at.y : pane.clientHeight / 2;
+    const cx = (pane.scrollLeft + px) / before, cy = (pane.scrollTop + py) / before;
+    zoom = next;
+    applyZoom();
+    const after = zoom === "fit" ? fitScale() : zoom;
+    pane.scrollLeft = cx * after - px;
+    pane.scrollTop = cy * after - py;
+  }
+  const step = (d) => { const s = zoom === "fit" ? fitScale() : zoom; setZoom(Math.round((d > 0 ? s * 1.25 : s / 1.25) * 100) / 100); };
+  $("zin").addEventListener("click", () => step(1));
+  $("zout").addEventListener("click", () => step(-1));
+  $("zfit").addEventListener("click", () => setZoom("fit"));
+  $("pane").addEventListener("wheel", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || !current) return;
+    e.preventDefault();
+    const r = $("pane").getBoundingClientRect();
+    const s = zoom === "fit" ? fitScale() : zoom;
+    setZoom(s * (e.deltaY < 0 ? 1.1 : 1 / 1.1), { x: e.clientX - r.left, y: e.clientY - r.top });
+  }, { passive: false });
+  window.addEventListener("resize", () => { if (zoom === "fit") applyZoom(); });
+
+  /* ---------- opening ---------- */
+
+  async function load(buffer, name, h) {
+    try {
+      editor.load(await ProFlow.readXlsx(buffer), { file: name || "" });
+      await useHandle(h || null, false);
+      draw();
+      hideNotice();
+    } catch (e) {
+      showProblems([{ text: e.message || String(e) }], true);
+    }
+  }
+  async function openFile(file, h) {
+    if (!file) return;
+    lastFile = file;
+    await load(await file.arrayBuffer(), file.name, h);
+  }
+  async function pickAndOpen() {
+    if (!canPick) { $("file").click(); return; }
+    try {
+      const [h] = await window.showOpenFilePicker({ types: [{ description: "Excel file", accept: { [XLSX_TYPE]: [".xlsx"] } }] });
+      await openFile(await h.getFile(), h);
+    } catch (e) { if (e.name !== "AbortError") notice("Could not open the file: " + esc(e.message), { bad: true }); }
+  }
+
+  /* ---------- saving ---------- */
+
+  async function writeTo(h) {
+    if (!(await permitted(h, "readwrite"))) throw Object.assign(new Error("permission"), { name: "NotAllowedError" });
+    const w = await h.createWritable();
+    await w.write(editor.xlsx());
+    await w.close();
+  }
+  async function save(as) {
+    if (!editor.hasChart()) return;
+    const name = fileBase() + ".xlsx";
+    if (!canPick) {   // Firefox and Safari: a download is the only way
+      download(editor.xlsx(), name);
+      editor.markSaved(name);
+      notice(`Downloaded <b>${esc(name)}</b>. This browser cannot save over a file; Chrome and Edge can.`, { fade: true });
+      return;
+    }
+    try {
+      if (handle && !as) {
+        if (!confirmed) {   // a file opened from disk: say once what saving over it means
+          notice(`Save writes over <b>${esc(handle.name)}</b>. Its sheets and values are kept; formatting or formulas you added in Excel are not.`,
+            { buttons: [["Save over it", async () => { await useHandle(handle, true); save(false); }, true], ["Save as a new file", () => save(true)]] });
+          return;
+        }
+        await writeTo(handle);
+      } else {
+        const h = await window.showSaveFilePicker({ suggestedName: handle && as ? handle.name : name, types: [{ description: "Excel file", accept: { [XLSX_TYPE]: [".xlsx"] } }] });
+        await writeTo(h);
+        await useHandle(h, true);
+      }
+      editor.markSaved(handle.name);
+      lastFile = null;
+      notice(`Saved to <b>${esc(handle.name)}</b>.`, { fade: true });
+    } catch (e) {
+      if (e.name === "AbortError") return;
+      const locked = e.name === "NoModificationAllowedError" || e.name === "InvalidStateError" || /lock|in use|busy/i.test(e.message || "");
+      notice(locked ? `Could not save: <b>${esc(handle ? handle.name : name)}</b> is open in Excel or read-only. Close it there and try again, or save as a new file.`
+        : e.name === "NotAllowedError" ? "Could not save: the browser was not allowed to write the file." : "Could not save: " + esc(e.message),
+        { bad: true, buttons: [["Save as a new file", () => save(true)]] });
+    }
+  }
+  $("save").addEventListener("click", () => save(false));
+  $("saveas").addEventListener("click", () => save(true));
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(e.shiftKey); }
+  });
+  window.addEventListener("beforeunload", (e) => {   // drafts are kept anyway; this only reminds about the file
+    if (editor.hasChart() && editor.isDirty() && handle) { e.preventDefault(); e.returnValue = ""; }
+  });
+
+  /* ---------- recent drafts ---------- */
+
+  function renderRecent() {
+    const pop = $("recent").querySelector(".pop");
+    const ds = editor.drafts();
+    pop.innerHTML = "";
+    if (!ds.length) { pop.innerHTML = '<span class="muted" style="padding:8px 10px;font-size:13px">No charts kept in this browser yet.</span>'; return; }
+    for (const d of ds) {
+      const row = document.createElement("div");
+      row.className = "row" + (d.current ? " cur" : "");
+      const when = new Date(d.t).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      const open = document.createElement("button");
+      open.innerHTML = `${esc(d.title)}<small>${esc(d.file || "not saved to a file")} · ${when}${d.dirty ? " · unsaved changes" : ""}</small>`;
+      open.onclick = async () => { $("recent").open = false; if (!d.current) { editor.openDraft(d.id); lastFile = null; await loadHandle(); draw(); } };
+      const del = document.createElement("button");
+      del.className = "del"; del.textContent = "✕"; del.title = "Remove from this browser";
+      del.onclick = async (e) => {
+        e.stopPropagation();
+        if (d.dirty && del.textContent !== "Remove?") { del.textContent = "Remove?"; del.title = "This draft has unsaved changes: click again to remove it"; return; }
+        editor.deleteDraft(d.id);
+        await idb.del(d.id);
+        if (d.current) { handle = null; draw(); }
+        renderRecent();
+      };
+      row.append(open, del);
+      pop.appendChild(row);
+    }
+  }
+  $("recent").addEventListener("toggle", () => { if ($("recent").open) renderRecent(); });
+
+  /* ---------- new, open, example, reload ---------- */
+
+  $("new").addEventListener("click", async () => { lastFile = null; editor.newChart(); await useHandle(null); draw(); });
+  $("open").addEventListener("click", pickAndOpen);
+  $("file").addEventListener("change", (e) => { openFile(e.target.files[0], null); e.target.value = ""; });
+  $("example").addEventListener("click", async () => {
+    const embedded = window.PROFLOW_FILES && window.PROFLOW_FILES.example;   // the one-file version carries its own copy
+    if (embedded) { lastFile = null; await load(Uint8Array.from(atob(embedded), (c) => c.charCodeAt(0)).buffer, "", null); return; }
+    try {
+      const r = await fetch("examples/ProFlow_Example.xlsx");
+      if (!r.ok) throw new Error("not found");
+      lastFile = null;
+      await load(await r.arrayBuffer(), "", null);
+    } catch (e) {
+      notice('The example could not be loaded here. Open <b>examples/ProFlow_Example.xlsx</b> with Open…, or use the ProFlow web page.', { bad: true });
+    }
+  });
+  $("reload").addEventListener("click", async () => {
+    if (handle) {
+      try { if (await permitted(handle, "read")) await openFile(await handle.getFile(), handle); await useHandle(handle, confirmed); }
+      catch (e) { notice("Could not read the file again: " + esc(e.message), { bad: true }); }
+    } else if (lastFile) openFile(lastFile, null);
+  });
+
+  /* ---------- export ---------- */
+
+  $("svg").addEventListener("click", () => current && download(new Blob([current.svg], { type: "image/svg+xml" }), fileBase() + ".svg"));
+  function pngBlob(scale) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(new Blob([current.svg], { type: "image/svg+xml" }));
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = current.width * scale; c.height = current.height * scale;
+        const g = c.getContext("2d");
+        g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => (b ? resolve(b) : reject(new Error("no image"))), "image/png");
+      };
+      img.onerror = () => reject(new Error("The chart could not be turned into an image."));
+      img.src = url;
+    });
+  }
+  $("png").addEventListener("click", async () => { if (current) download(await pngBlob(2), fileBase() + ".png"); });
+  $("copy").addEventListener("click", async () => {
+    if (!current) return;
+    try {
+      if (!navigator.clipboard || !window.ClipboardItem) throw new Error("no clipboard");
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob(2) })]);
+      notice("Image copied. Paste it into PowerPoint, Teams, an e-mail or Koll365 with Ctrl+V.", { fade: true });
+    } catch (e) {
+      notice("This browser did not allow copying the image. Use Download PNG instead.", { bad: true });
+    }
+  });
+  // Print / PDF: the chart alone, scaled to fit one page, landscape or portrait by its shape
+  $("print").addEventListener("click", () => {
+    if (!current) return;
+    const size = $("page").value, landscape = current.width > current.height;
+    const mm = size === "A3" ? [420, 297] : [297, 210];
+    const [pw, ph] = landscape ? mm : [mm[1], mm[0]];
+    const margin = 10, px = 96 / 25.4;
+    const s = Math.min(((pw - 2 * margin) * px) / current.width, ((ph - 2 * margin) * px) / current.height);
+    let style = $("printstyle");
+    if (!style) { style = document.createElement("style"); style.id = "printstyle"; document.head.appendChild(style); }
+    style.textContent = `@page { size: ${size} ${landscape ? "landscape" : "portrait"}; margin: ${margin}mm; }
+      @media print { #view svg { width: ${Math.floor(current.width * s)}px !important; height: ${Math.floor(current.height * s)}px !important; } }`;
+    const sel = editor.selected();
+    highlight(null);
+    const after = () => { highlight(sel); window.removeEventListener("afterprint", after); };
+    window.addEventListener("afterprint", after);
+    window.print();
+  });
+
+  /* ---------- paste from AI ---------- */
+
+  let promptText = null;
+  async function getPrompt() {
+    if (promptText) return promptText;
+    if (window.PROFLOW_FILES && window.PROFLOW_FILES.prompt) return (promptText = window.PROFLOW_FILES.prompt);
+    const r = await fetch("AI_PROMPT.md");
+    if (!r.ok) throw new Error("not found");
+    const m = (await r.text()).match(/```text\n([\s\S]*?)\n```/);
+    if (!m) throw new Error("no prompt");
+    return (promptText = m[1]);
+  }
+  $("paste").addEventListener("click", () => { $("pasteerr").textContent = ""; $("promptmsg").textContent = ""; $("pastebox").showModal(); $("pastetext").focus(); });
+  $("pastecancel").addEventListener("click", () => $("pastebox").close());
+  $("copyprompt").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(await getPrompt());
+      $("promptmsg").textContent = "Copied.";
+    } catch (e) {
+      $("promptmsg").innerHTML = `Could not copy it here: open <a href="${PROMPT_URL}" target="_blank" rel="noopener">the prompt on GitHub</a> and use its copy button.`;
+    }
+  });
+  $("pasteok").addEventListener("click", async () => {
+    try {
+      editor.loadPasted($("pastetext").value);
+      lastFile = null;
+      await useHandle(null);
+      $("pastebox").close();
+      $("pastetext").value = "";
+      draw();
+      notice("Chart made from the pasted answer. Check it, fix it in the editor, then Save.", { fade: true });
+    } catch (e) {
+      $("pasteerr").textContent = e.message || String(e);
+    }
+  });
+
+  /* ---------- chart clicks, editor toggle, drag and drop ---------- */
+
+  $("toggle").addEventListener("click", () => {
+    document.body.classList.toggle("noedit");
+    $("toggle").textContent = document.body.classList.contains("noedit") ? "Show editor" : "Hide editor";
+    if (zoom === "fit") applyZoom();
+  });
+  $("view").addEventListener("click", (e) => {
+    if (!current) return;
+    const g = e.target.closest && e.target.closest("g[data-box]");
+    if (g) {
+      editor.select(g.getAttribute("data-box"));
+      highlight(g.getAttribute("data-box"));
+      if (document.body.classList.contains("noedit")) $("toggle").click();
+    } else if (e.target.closest && e.target.closest("svg")) { editor.select(null); highlight(null); }
+  });
+  ["dragenter", "dragover"].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); document.body.classList.add("drag"); }));
+  ["dragleave", "drop"].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); document.body.classList.remove("drag"); }));
+  document.addEventListener("drop", async (e) => {
+    const item = e.dataTransfer.items && e.dataTransfer.items[0];
+    let h = null;
+    if (canPick && item && item.getAsFileSystemHandle) { try { h = await item.getAsFileSystemHandle(); } catch (err) { h = null; } }
+    const f = h && h.kind === "file" ? await h.getFile() : e.dataTransfer.files[0];
+    if (f) openFile(f, h && h.kind === "file" ? h : null);
+  });
+  // downloads carry the version: the template as ProFlow_Template_<version>.xlsx
+  $("template").setAttribute("download", "ProFlow_Template_" + ProFlow.version + ".xlsx");
+  if (window.PROFLOW_FILES && window.PROFLOW_FILES.template) $("template").href = "data:" + XLSX_TYPE + ";base64," + window.PROFLOW_FILES.template;
+  if (window.PROFLOW_FILES) $("single").style.display = "none";   // this already is the one-file version
+
+  // pick up where you left off: the last chart is kept in this browser
+  (async () => {
+    if (editor.restoreDraft()) { await loadHandle(); draw(); }
+    setButtons();
+  })();
+})();
+</script>
+</body>
+</html>

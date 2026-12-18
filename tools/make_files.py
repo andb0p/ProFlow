@@ -16,7 +16,12 @@ EDIT = PatternFill("solid", fgColor="FFFBEB")
 
 SETTINGS = [
     ("Title", "Process", "Chart title"),
-    ("Version", "v1", "Shown after the title and used in download file names"),
+    ("Version", "v1", "Shown after the title and used in file names"),
+    ("DocumentNo", "", "Document number for the revision block (bottom right; shown when Document, Date, Owner or Approved by is filled in)"),
+    ("Date", "", "Date in the revision block"),
+    ("Owner", "", "Process owner in the revision block"),
+    ("ApprovedBy", "", "Approved by, in the revision block"),
+    ("NumberSteps", "No", "Yes: steps are numbered automatically (1, 2, 3a, 3b...) from their rows; typed numbers are replaced"),
     ("Stages", "A, B, C, D, P", "Letters used in the stage columns, in order"),
     ("StageColours", "#FDE68A, #BFDBFE, #BBF7D0, #E9D5FF, #FECACA", "One colour per stage letter"),
     ("StageColumns", "Prelim, Release", "Item columns that hold stage letters (drawn as coloured cells)"),
@@ -29,7 +34,7 @@ SETTINGS = [
     ("Seam", "12", "Gap between side-by-side boxes, in pixels"),
     ("NameWrap", "40", "Wrap item names after this many characters"),
     ("CellWrap", "18", "Wrap other cells after this many characters (role lists wrap at +)"),
-    ("LegendGate", "Gate", "Legend text"),
+    ("LegendGate", "Gate", "Legend text (shown only if there is a gate)"),
     ("LegendWait", "Calendar wait", "Legend text (shown only if there is a Wait box)"),
     ("LegendPointer", "Pointer (work lives elsewhere)", "Legend text (shown only if a row has a Pointer)"),
     ("Colours", "", "Coloured cell background for chosen values, e.g.  Lead: Engineer=#A5F3FC, Designer=#FDBA74  (several columns: separate with ;)"),
@@ -44,9 +49,9 @@ HELP = [
     ("Boxes", "One row per box in the chart."),
     ("  ID", "Short unique name used in Next and If no, e.g. P1, G1."),
     ("  Type", "Start (oval), Step (box with a table), Gate (decision), Wait (calendar time, dashed), End, Other (work in another process: grey dashed box, use with Column S)."),
-    ("  Label", "Text in the box. For steps, write your own numbering if you want it (1, 2a, 2b...)."),
-    ("  Row", "Rows are drawn top to bottom with one fixed gap. Boxes with the same Row are top-aligned."),
-    ("  Column", "C = centre line (default). L / R = left or right of the centre line. Two boxes in one row (L and R) sit side by side with a narrow seam on the centre line. An L or R box alone in its row lines up under the last box in that column. S = side box, left of the whole flow, level with its row; links to and from it are grey dashed."),
+    ("  Label", "Text in the box. For steps, write your own numbering (1, 2a, 2b...) or set Settings > NumberSteps to Yes."),
+    ("  Row", "Rows are drawn top to bottom with one fixed gap. Boxes with the same Row sit side by side, top-aligned. A box is always drawn below every box with an arrow into it."),
+    ("  Column", "C = centre line (default). L / R = beside it. Boxes in one row sit side by side, left to right by Column (L, C, R) and then sheet order: two branches L and R, three L, C and R, four L, L, R and R. An L or R box alone in its row continues the branch above it. S = side box, left of the whole flow, level with its row; links to and from it are grey dashed."),
     ("  Next", "Where the arrow goes: ID or ID [label]. Several: separate with ; e.g.  P3 [Yes]; P4 [Yes: start right away]"),
     ("", "An arrow to an earlier row is drawn as a loop in a lane on the left (dashed purple), e.g. from the End box back to a step."),
     ("", "after:ID makes a loop enter the line just below that box, before it splits, e.g.  after:G1 [Next candidate]"),
@@ -58,8 +63,8 @@ HELP = [
     ("  Chapters", "Parts listed under the name, separated by |  e.g.  1 Intro | 2 Design | 3 Tests"),
     ("  Pointer", "Owner of work that lives in another process. The row is drawn grey and italic with an arrow to the owner."),
     ("  Other columns", "Add, rename or remove columns freely, e.g. Lead, Review, Approve, Time. Role lists wrap at +."),
-    ("Settings", "Title, version, stage letters and colours, column names, gaps and legend texts."),
-    ("Layout rules", "One fixed vertical gap between rows. Side-by-side boxes are top-aligned and share one seam on the centre line. Joins enter a gate from the sides; splits leave from one stem. Rework lines run tight beside the arrow they return along, with the label outside. Labels on gate arrows sit halfway along the arrow. Loops run in tight lanes on the left with their labels next to the line. Arrowheads always point into the target."),
+    ("Settings", "Title, version, revision block (document, date, owner, approved by), automatic step numbering, stage letters and colours, column names, gaps and legend texts."),
+    ("Layout rules", "One fixed vertical gap between rows. Side-by-side boxes are top-aligned and share seams around the centre line. Two branches join a gate from its sides; three or more meet on one join line. Splits leave from one stem. Arrows that skip rows go around the boxes in between. Rework lines run tight beside the arrow they return along, with the label outside. Loops run in tight lanes beside the chart with their labels next to the line. Arrowheads always point into the target."),
 ]
 
 
@@ -97,7 +102,7 @@ def book(path, settings, boxes, items, item_head=None):
     sheet(wb, "Settings", ["Key", "Value", "What it does"], settings, [16, 44, 80])
     bx = sheet(wb, "Boxes", BOX_HEAD, boxes, [8, 8, 46, 6, 8, 40, 22, 34])
     dv1 = DataValidation(type="list", formula1='"Start,Step,Gate,Wait,End,Other"', allow_blank=True)
-    dv2 = DataValidation(type="list", formula1='"C,L,R"', allow_blank=True)
+    dv2 = DataValidation(type="list", formula1='"C,L,R,S"', allow_blank=True)
     bx.add_data_validation(dv1)
     bx.add_data_validation(dv2)
     dv1.add("B2:B500")
