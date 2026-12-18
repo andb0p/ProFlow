@@ -81,7 +81,7 @@
   .ed-find input:not([type=checkbox]) { flex:1 1 120px; }
   .ed-grid { margin:10px 14px 20px; }
   .ed-grid select.boxsel { width:64px; }
-  #editor input.hit { background:#FEF08A; }
+  #editor .hit { background:#FEF08A; }
   .ed-rule { border:1px solid var(--line); border-radius:8px; padding:6px 8px; display:flex; flex-direction:column; gap:5px; width:100%; }
   .ed-check { display:flex; gap:6px; align-items:center; margin:8px 0; font-weight:bold; font-size:12px; }
   .ed-check small { font-weight:normal; }
@@ -92,6 +92,7 @@
   #editor h3 { font-size:13px; margin:16px 14px 6px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); }
   #editor input, #editor select, #editor textarea { font:inherit; font-size:13px; padding:5px 7px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); min-width:0; }
   #editor textarea { width:100%; resize:vertical; }
+  #editor textarea.grow { resize:none; overflow:hidden; line-height:1.35; display:block; }
   #editor input:focus, #editor select:focus, #editor textarea:focus { outline:2px solid #FDE68A; border-color:var(--accent); }
   .muted { color:var(--muted); }
   .pad { margin:6px 14px; }
@@ -129,14 +130,15 @@
   .ed-field > input { width:100%; }
   .ed-links { display:flex; flex-direction:column; gap:5px; align-items:flex-start; }
   .ed-link { display:flex; gap:5px; align-items:center; width:100%; }
-  .ed-link select { flex:1 1 50%; } .ed-link input:not([type=checkbox]) { flex:1 1 40%; }
+  .ed-link select { flex:1 1 50%; } .ed-link input:not([type=checkbox]), #editor .ed-link textarea { flex:1 1 40%; width:auto; min-width:90px; }
+  .ed-link { align-items:flex-start; } .ed-link > button, .ed-link > .arrow, .ed-link .after { margin-top:5px; }
   .ed-link .arrow { color:var(--muted); }
   .ed-link .after { font-size:11px; color:var(--muted); white-space:nowrap; display:flex; gap:3px; align-items:center; }
   .ed-items { overflow-x:auto; border:1px solid var(--line); border-radius:6px; margin-bottom:6px; }
   .ed-items table { border-collapse:collapse; }
   .ed-items th { background:#E2E8F0; font-size:11px; text-align:left; padding:4px 5px; white-space:nowrap; }
-  .ed-items td { padding:3px; border-top:1px solid #EEF2F6; }
-  .ed-items input { width:110px; } .ed-items input.name { width:190px; } .ed-items input.chap { width:170px; }
+  .ed-items td { padding:3px; border-top:1px solid #EEF2F6; vertical-align:top; }
+  #editor .ed-items textarea, #editor .ed-items input { width:130px; } #editor .ed-items textarea.name { width:210px; } #editor .ed-items textarea.chap { width:190px; }
   .ed-items select.stage { width:52px; }
   .ed-items td.acts { white-space:nowrap; }
   .ed-settings { padding:0 14px; }

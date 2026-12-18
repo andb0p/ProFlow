@@ -120,6 +120,28 @@ const STANDINS = () => {
   await go.click(); await wait(200);
   check((await page.locator(".ed-head b").innerText()).endsWith(newId), "clicking a problem opens its box");
 
+  // long text wraps and the field grows, instead of scrolling sideways
+  await page.click('.ed-tabs button:has-text("Boxes")'); await page.click('.ed-list tr[data-id="P1"]'); await wait(150);
+  const cell = page.locator(".ed-items textarea.name").first();
+  const h0 = await cell.evaluate((t) => t.offsetHeight);
+  await cell.fill("Recipe card with every ingredient, the method, the allergens and the shelf life written out in full"); await wait(200);
+  const fitInfo = await cell.evaluate((t) => ({ h: t.offsetHeight, sw: t.scrollWidth, cw: t.clientWidth, sh: t.scrollHeight, ch: t.clientHeight }));
+  await shot("2b-wrapping");
+  check(fitInfo.h > h0 * 2 && fitInfo.sw <= fitInfo.cw && fitInfo.sh <= fitInfo.ch + 1, "a long table cell wraps and grows to show all its text", { h0, ...fitInfo });
+  const widths = await page.$$eval(".ed-items tbody tr:first-child textarea", (ts) => ts.map((t) => t.clientWidth));
+  check(widths.every((w) => w >= 110) && fitInfo.cw >= 190, "table cells keep a usable width while they wrap", widths);
+  await cell.press("End"); await cell.press("Alt+Enter"); await cell.type("second line"); await wait(200);
+  check((await cell.inputValue()).endsWith("\nsecond line"), "Alt+Enter adds a line break in a table cell");
+  const arrowLabel = page.locator(".ed-detail .ed-link textarea").first();
+  await arrowLabel.fill("a long arrow label that is far wider than its field in the panel"); await arrowLabel.press("Enter"); await wait(200);
+  const al = await arrowLabel.evaluate((t) => ({ v: t.value, sw: t.scrollWidth, cw: t.clientWidth, h: t.offsetHeight }));
+  check(!al.v.includes("\n") && al.sw <= al.cw && al.h > 40 && al.cw >= 90, "an arrow label wraps, and Enter adds no line break", al);
+  await page.click('.ed-tabs button[title^="Undo"]'); await page.click('.ed-tabs button[title^="Undo"]'); await wait(200);   // the cell and the arrow label
+  await page.setViewportSize({ width: 1200, height: 950 }); await wait(300);
+  const narrower = await page.locator(".ed-detail textarea").first().evaluate((t) => ({ sh: t.scrollHeight, ch: t.clientHeight }));
+  check(narrower.sh <= narrower.ch + 1, "fields fit their text again after the window changes size", narrower);
+  await page.setViewportSize({ width: 1500, height: 950 }); await wait(200);
+
   // table rows: find and replace across steps
   await page.click('.ed-tabs button:has-text("Table rows")'); await wait(100);
   await page.fill('.ed-find input[placeholder="Find"]', "Head baker"); await wait(100);
@@ -141,7 +163,7 @@ const STANDINS = () => {
   check((await svg()).toLowerCase().includes("#abcdef"), "a stage colour picker recolours stage cells");
   await page.click('.ed-check input[type=checkbox]'); await wait(300);
   check(/>\s*1\s{2}Recipe development \(edited\)</.test(await svg()) && (await svg()).includes("3a  Packaging"), "automatic numbering numbers the steps");
-  await page.fill('.ed-field:has-text("Document") input', "PROC-7"); await wait(300);
+  await page.fill('.ed-field:has-text("Document") textarea', "PROC-7"); await wait(300);
   check((await svg()).includes("data-revision") && (await svg()).includes("PROC-7"), "the revision block appears when a document number is set");
   await shot("4-settings");
 

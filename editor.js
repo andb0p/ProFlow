@@ -342,6 +342,35 @@
       emit();
     }
     const field = (attrs) => Object.assign({ onfocus: () => { pending = snap(); } }, attrs);
+    /**
+     * A text field that wraps its text and grows to show all of it, instead of scrolling sideways.
+     * multiline: Alt+Enter or Shift+Enter adds a line break (as in an Excel cell); otherwise Enter adds nothing.
+     */
+    const wrapField = (attrs, multiline) => h("textarea", field(Object.assign({ rows: 1 }, attrs, {
+      class: ((attrs.class || "") + " grow").trim(),
+      onkeydown: (e) => {
+        if (e.key !== "Enter") return;
+        if (!multiline || !(e.shiftKey || e.altKey)) { e.preventDefault(); return; }
+        if (e.altKey) {   // browsers add nothing for Alt+Enter: add the line break here
+          e.preventDefault();
+          const t = e.target;
+          t.setRangeText("\n", t.selectionStart, t.selectionEnd, "end");
+          t.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      },
+    })));
+    /** Grows a wrapping field to the height of its text. */
+    const fit = (t) => {
+      if (!t.isConnected) return;
+      t.style.height = "auto";
+      t.style.height = t.scrollHeight + (t.offsetHeight - t.clientHeight) + "px";
+    };
+    const fitAll = () => root.querySelectorAll("textarea.grow").forEach(fit);
+    root.addEventListener("input", (e) => { if (e.target.classList && e.target.classList.contains("grow")) fit(e.target); });
+    if (window.ResizeObserver) {   // a wider or narrower panel changes how the text wraps
+      let w = 0, raf = 0;
+      new ResizeObserver(() => { if (root.clientWidth !== w) { w = root.clientWidth; cancelAnimationFrame(raf); raf = requestAnimationFrame(fitAll); } }).observe(root);
+    }
 
     function restore(s) {
       const o = JSON.parse(s);
@@ -556,6 +585,7 @@
       if (message) root.append(h("div", { class: "ed-msg" }, message, " ", h("button", { class: "link", onclick: () => { message = ""; render(); } }, "OK")));
       if (tab === "boxes") renderBoxes(); else if (tab === "rows") renderRows(); else renderSettings();
       renderStatus();
+      fitAll();
       root.scrollTop = scroll;
     }
 
@@ -603,7 +633,7 @@
         wrap.append(h("div", { class: "ed-link" },
           h("span", { class: "arrow" }, "→"),
           h("select", field({ value: l.to, onchange: (e) => { l.to = e.target.value; save(); } }), opts),
-          h("input", field({ value: l.label, placeholder: "label (optional)", oninput: (e) => { l.label = e.target.value.replace(/[\[\];]/g, ""); save(); } })),
+          wrapField({ value: l.label, placeholder: "label (optional)", oninput: (e) => { l.label = e.target.value.replace(/[\[\];\n]/g, ""); save(); } }, false),
           isNext ? h("label", { class: "after", title: "Enter the line just below this box, before it splits (for a loop back into a split)" },
             h("input", field({ type: "checkbox", checked: l.after, onchange: (e) => { l.after = e.target.checked; save(); } })), "below split") : null,
           h("button", { class: "x", title: "Remove this arrow", onclick: () => change(() => { links.splice(i, 1); b[key] = fmtLinks(links); }) }, "✕")));
@@ -642,15 +672,15 @@
         lab("Row", h("input", field({ type: "number", step: "any", value: b.Row, class: "num", oninput: (e) => typed(() => { b.Row = e.target.value; }) }))),
         lab("Column", h("select", field({ value: b.Column || "C", onchange: (e) => typed(() => { b.Column = e.target.value; }) }), COLUMNS.map(([v, t]) => h("option", { value: v }, `${v}  ${t}`))))));
       const numbered = yes(valueOf(st, "NumberSteps"));
-      box.append(lab("Label", h("textarea", field({ rows: 2, value: b.Label, oninput: (e) => typed(() => { b.Label = e.target.value; }) })),
+      box.append(lab("Label", h("textarea", field({ rows: 2, class: "grow", value: b.Label, oninput: (e) => typed(() => { b.Label = e.target.value; }) })),
         T === "Step" ? (numbered ? "Steps are numbered automatically (Settings)" : "Write your own numbering, e.g. 2a, or turn on automatic numbering in Settings") : ""));
       if (T !== "Start")
-        box.append(lab("Note", h("textarea", field({ rows: T === "Step" ? 3 : 2, value: b.Note, oninput: (e) => typed(() => { b.Note = e.target.value; }) })), NOTE_HINT[T] || ""));
+        box.append(lab("Note", h("textarea", field({ rows: T === "Step" ? 3 : 2, class: "grow", value: b.Note, oninput: (e) => typed(() => { b.Note = e.target.value; }) })), NOTE_HINT[T] || ""));
       box.append(linkEditor(b, "Next", "Arrows out", "An arrow to an earlier row is drawn as a loop.", true));
       if (T === "Gate" || b["If no"])
         box.append(linkEditor(b, "If no", "If no (rework)", `Dashed orange. Empty label: "${valueOf(st, "ReworkLabel")}".`, false));
       for (const k of st.boxHead.filter((k) => !BOX_HEAD.includes(k)))
-        box.append(lab(k, h("input", field({ value: b[k], oninput: (e) => typed(() => { b[k] = e.target.value; }) }))));
+        box.append(lab(k, wrapField({ value: b[k], oninput: (e) => typed(() => { b[k] = e.target.value; }) }, true)));
       if (T === "Step") box.append(itemsEditor(b));
       else if (st.items.some((it) => it.Box === b.ID))
         box.append(h("p", { class: "warn" }, "This box has table rows, but only Step boxes show a table. Change the type back to Step, or delete the box to remove them."));
@@ -668,8 +698,8 @@
       }
       const ph = k === S("ChapterColumn") ? "1 Intro | 2 Design" : k === S("PointerColumn") ? "owner, if elsewhere" : "";
       const hit = find.text && (find.matchCase ? String(it[k] || "").includes(find.text) : String(it[k] || "").toLowerCase().includes(find.text.toLowerCase()));
-      return h("input", field({ value: it[k], placeholder: ph, class: (k === S("ItemColumn") ? "name" : k === S("ChapterColumn") ? "chap" : "") + (hit ? " hit" : ""),
-        oninput: (e) => typed(() => { it[k] = e.target.value; }) }));
+      return wrapField({ value: it[k], placeholder: ph, class: (k === S("ItemColumn") ? "name" : k === S("ChapterColumn") ? "chap" : "") + (hit ? " hit" : ""),
+        title: "Alt+Enter: new line in the cell", oninput: (e) => typed(() => { it[k] = e.target.value; }) }, true);
     }
 
     function moveItem(group, it, d) {
@@ -777,8 +807,7 @@
       const S = (k) => valueOf(st, k);
       const textField = (key, opts) => h("label", { class: "ed-field" },
         h("span", { class: "lbl" }, SETTING_NAME[key] || key, h("small", null, SETTING_HELP[key] || "")),
-        h((opts || {}).area ? "textarea" : "input", field({ value: S(key), rows: (opts || {}).area ? 2 : null, placeholder: ProFlow.DEFAULTS[key] || "",
-          oninput: (e) => typed(() => setValue(st, key, e.target.value)) })));
+        wrapField({ value: S(key), placeholder: ProFlow.DEFAULTS[key] || "", oninput: (e) => typed(() => setValue(st, key, e.target.value)) }, !!(opts || {}).area));
       const section = (title, ...kids) => { root.append(h("h3", null, title), h("div", { class: "ed-settings" }, ...kids)); };
 
       section("Chart", textField("Title"), textField("Version"),
@@ -824,7 +853,7 @@
           [st.itemHead[a], st.itemHead[c]] = [st.itemHead[c], st.itemHead[a]];
         });
         cols.append(h("div", { class: "ed-link" },
-          h("input", field({ value: k, onchange: (e) => { if (!renameColumn(k, e.target.value)) e.target.value = k; } })),
+          wrapField({ value: k, onchange: (e) => { if (!renameColumn(k, e.target.value)) e.target.value = k; } }, false),
           h("select", { value: roleOf(k), title: "What the column holds", onchange: (e) => setRole(k, e.target.value) },
             h("option", { value: "text" }, "Text"), h("option", { value: "name" }, "Name (chapters under it)"), h("option", { value: "stage" }, "Stage letter"),
             h("option", { value: "chapters" }, "Chapters"), h("option", { value: "pointer" }, "Pointer (owner elsewhere)")),
@@ -858,7 +887,7 @@
             h("button", { class: "small x", title: "Remove the colours for this column", onclick: () => change(() => { rules.splice(ri, 1); saveRules(); }) }, "✕")),
           h("datalist", { id: dl }, used.map((v) => h("option", { value: v }))),
           ...r.values.map((v, vi) => h("div", { class: "ed-link" },
-            h("input", field({ value: v.value, list: dl, placeholder: "value, e.g. Engineer", onchange: (e) => change(() => { v.value = e.target.value.replace(/[,;=:]/g, "").trim(); saveRules(); }) })),
+            h("input", field({ value: v.value, list: dl, class: "val", placeholder: "value, e.g. Engineer", onchange: (e) => change(() => { v.value = e.target.value.replace(/[,;=:]/g, "").trim(); saveRules(); }) })),
             h("input", field({ type: "color", value: hex6(v.colour), oninput: (e) => typed(() => { v.colour = e.target.value; saveRules(); }) })),
             h("button", { class: "small x", onclick: () => change(() => { r.values.splice(vi, 1); saveRules(); }) }, "✕"))),
           h("button", { class: "small", onclick: () => change(() => { r.values.push({ value: used.find((u) => !r.values.some((x) => x.value === u)) || "Value", colour: "#A5F3FC" }); saveRules(); }) }, "+ Add value")));
@@ -876,7 +905,7 @@
       const extra = st.settings.filter((s) => !handled.has(s.key));
       if (extra.length) section("Other settings in the file", ...extra.map((s) => h("label", { class: "ed-field" },
         h("span", { class: "lbl" }, s.key, h("small", null, s.desc || "")),
-        h("input", field({ value: s.value, oninput: (e) => typed(() => { s.value = e.target.value; }) })))));
+        wrapField({ value: s.value, oninput: (e) => typed(() => { s.value = e.target.value; }) }, false))));
     }
 
     function renameColumn(oldName, newName) {

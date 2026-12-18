@@ -30,7 +30,7 @@ You describe the process: steps, gates, waits, parallel branches, and the delive
 7. **Save** (Ctrl+S) writes the chart to an Excel file. In Chrome and Edge it saves over the same file every time; the first time you save over a file you opened, it asks. Other browsers download a copy.
 8. **Export** copies the chart as an image (paste it into PowerPoint, Teams or an e-mail), downloads PNG or SVG, or prints it fitted to one A4 or A3 page (choose *Save as PDF* in the print dialog).
 
-Problems are listed above the chart; click one to jump to its box. Undo and redo work for every change (Ctrl+Z, Ctrl+Y). Zoom with **−** / **+**, Ctrl+scroll or **Fit**. **Recent** lists the charts this browser keeps. **Hide editor** gives the chart the whole page.
+Long text wraps inside the editor's fields, which grow to show all of it; Alt+Enter adds a line break in a table cell. Problems are listed above the chart; click one to jump to its box. Undo and redo work for every change (Ctrl+Z, Ctrl+Y). Zoom with **−** / **+**, Ctrl+scroll or **Fit**. **Recent** lists the charts this browser keeps. **Hide editor** gives the chart the whole page.
 
 ### From Excel
 

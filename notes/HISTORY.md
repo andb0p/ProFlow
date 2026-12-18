@@ -1,6 +1,7 @@
 # ProFlow — history
 Newest first; read the top ~10 lines only. Entries: 1–3 lines, at most 300 characters; link commits or PRs for detail.
 
+- 2026-12-18 — Version 0.5.1: editor text fields wrap and grow to show all their text (table cells, arrow labels, settings, column names); Alt+Enter adds a line break in a table cell. GitHub Pages could not be turned on from the session (proxy blocks the API); Anders turns it on in Settings → Pages.
 - 2026-12-18 — Version 0.5.0 after a review (10 suggestions + colour pickers + 3+ parallel flows): any number of boxes side by side, join line, detours, flow warnings; editor moves, Table rows with find & replace, colour pickers, numbering, revision block; Save to same file, Recent drafts, zoom, copy image, print/PDF, Paste from AI; dist/ProFlow.html; tools/test.sh.
 - 2026-12-14 — AI_PROMPT.md: ready-to-paste Copilot prompt to convert a screenshot/PDF of a process into Boxes/Items tables, with a worked example; CLAUDE.md rule and tools/check_prompt.py keep it in step with the format.
 - 2026-12-14 — Version 0.4.0: browser editor (box list, box form with arrow pickers, step tables, settings, columns, undo, draft kept in the browser) and Download Excel via a built-in .xlsx writer.

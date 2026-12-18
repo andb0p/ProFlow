@@ -1080,5 +1080,5 @@
     return Object.assign(r, { problems: problems.concat(r.issues.map((i) => i.text)), model });
   }
 
-  global.ProFlow = { readXlsx, writeXlsx, buildModel, render, fromXlsx, parseLinks, DEFAULTS, version: "0.5.0" };
+  global.ProFlow = { readXlsx, writeXlsx, buildModel, render, fromXlsx, parseLinks, DEFAULTS, version: "0.5.1" };
 })(typeof window !== "undefined" ? window : globalThis);
