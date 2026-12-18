@@ -175,3 +175,69 @@ cases.numberingAndRevision = {
   ],
   items: [],
 };
+
+// a large, realistic chart: 3 and 4 branches, waits, side boxes, rework into branches, a skip arrow, loops, pointer rows, colours, numbering, revision block
+cases.complexProduct = (() => {
+  const settings = [
+  ["Title", "New product development"], ["Version", "v2"],
+  ["DocumentNo", "PROC-NPD-01"], ["Date", "2026-12-18"], ["Owner", "Head of R&D"], ["ApprovedBy", "Quality manager"],
+  ["NumberSteps", "Yes"],
+  ["Colours", "Lead: Product manager=#FDE68A, Engineer=#A5F3FC, Designer=#FDBA74, Developer=#C7D2FE, Test engineer=#BBF7D0, Quality manager=#FBCFE8"]];
+  const B = (ID, Type, Label, Row, Column, Next, IfNo, Note) => [ID, Type, Label, String(Row), Column, Next || "", IfNo || "", Note || ""];
+  const boxes = [
+  B("IN", "Start", "Customer need or new idea", 1, "C", "P1"),
+  B("P1", "Step", "Feasibility study", 2, "C", "G1", "", "Market, cost and technical risk"),
+  B("G1", "Gate", "Business case approved?", 3, "C", "P2 [Yes]; X1 [Report]", "P1 [No: rework the case]", "Steering group decides"),
+  B("X1", "Other", "Portfolio board", 3, "S", "", "", "Quarterly review"),
+  B("P2", "Step", "Requirements and architecture", 4, "C", "G2", "", "- system requirements\n- architecture and interfaces\n- risk analysis"),
+  B("G2", "Gate", "Concept frozen?", 5, "C", "P3 [New design]; P4 [New design]; P5 [New design]; P6 [Reuse platform]", "P2 [No: open issues]", "Steering group decides"),
+  B("P3", "Step", "Mechanical design", 6, "L", "G3"),
+  B("P4", "Step", "Electronics design", 6, "C", "W1"),
+  B("P5", "Step", "Software development", 6, "R", "G3"),
+  B("W1", "Wait", "WAIT: prototype boards", 7, "C", "G3", "", "About 4 weeks"),
+  B("G3", "Gate", "Prototype parts ready?", 8, "C", "P6 [Yes]", "P3; P4; P5", "Project manager decides"),
+  B("P6", "Step", "Prototype build and integration", 9, "C", "T1; T2; T3; T4"),
+  B("T1", "Step", "EMC tests", 10, "L", "G4"),
+  B("T2", "Step", "Safety tests", 10, "L", "G4"),
+  B("T3", "Step", "Thermal tests", 10, "R", "G4"),
+  B("T4", "Step", "Field trial", 10, "R", "W2"),
+  B("X2", "Other", "External test lab", 10, "S", "", "", "Accredited EMC lab"),
+  B("W2", "Wait", "WAIT: field trial running", 11, "R", "G4", "", "About 6 weeks"),
+  B("G4", "Gate", "All tests passed?", 12, "C", "P7 [Yes]; P8 [Yes]", "P6 [No: fix and rebuild]", "Test manager decides"),
+  B("P7", "Step", "Certification", 13, "L", "G5"),
+  B("P8", "Step", "Production preparation", 13, "R", "G5"),
+  B("X3", "Other", "Notified body", 13, "S", "", "", "Issues the certificate"),
+  B("G5", "Gate", "Release for production?", 14, "C", "OUT [Yes]", "P7; P8", "Steering group decides"),
+  B("OUT", "End", "Market launch", 15, "C", "P2 [Next generation]; after:P6 [Design change: test again]", "", "Handover to product management"),
+];
+  boxes.find((r) => r[0] === "T1")[5] = "G4; X2 [Book]";
+  boxes.find((r) => r[0] === "P7")[5] = "G5; X3 [Apply]";
+  const I = (Box, Prelim, Release, Deliverable, Lead, Review, Approve, Time, Chapters, Pointer) => [Box, Prelim, Release, Deliverable, Lead, Review, Approve, Time, Chapters || "", Pointer || ""];
+  const items = [
+  I("P1", "A", "B", "Business case", "Product manager", "Head of R&D", "Steering group", "40 h", "1 Market | 2 Cost | 3 Risks | 4 Plan"),
+  I("P1", "A", "", "Technology scan", "Engineer", "Head of R&D", "", "16 h"),
+  I("P2", "A", "B", "Requirements specification", "Product manager", "Engineer + Test engineer", "Head of R&D", "60 h", "1 Use cases | 2 Functions | 3 Standards"),
+  I("P2", "B", "C", "System architecture", "Engineer", "Developer + Designer", "Head of R&D", "80 h"),
+  I("P2", "B", "C", "Risk analysis (FMEA)", "Engineer", "Quality manager", "", "24 h"),
+  I("P2", "", "", "Cost target", "", "", "", "", "", "Finance"),
+  I("P3", "B", "C", "3D model and drawings", "Designer", "Engineer", "Head of R&D", "120 h"),
+  I("P3", "", "", "Tooling order", "", "", "", "", "", "Purchasing"),
+  I("P4", "B", "C", "Schematic", "Engineer", "Engineer", "Head of R&D", "100 h"),
+  I("P4", "B", "C", "PCB layout", "Designer", "Engineer", "", "80 h", "1 Placement | 2 Routing | 3 Fabrication data"),
+  I("P5", "B", "C", "Firmware", "Developer", "Developer", "Head of R&D", "300 h"),
+  I("P5", "B", "C", "Software test plan", "Test engineer", "Developer", "", "24 h"),
+  I("P6", "C", "D", "Prototype series", "Engineer", "Test engineer", "", "60 h"),
+  I("P6", "C", "D", "Integration report", "Test engineer", "Engineer", "Head of R&D", "16 h"),
+  I("T1", "", "", "EMC test report", "", "", "", "", "", "External test lab"),
+  I("T2", "D", "P", "Safety test report", "Test engineer", "Quality manager", "", "40 h"),
+  I("T3", "D", "P", "Thermal report", "Engineer", "Test engineer", "", "24 h"),
+  I("T4", "D", "P", "Field trial plan", "Product manager", "Engineer", "", "8 h"),
+  I("T4", "D", "P", "Customer feedback summary", "Product manager", "Head of R&D", "", "16 h"),
+  I("P7", "", "", "Certificate", "", "", "", "", "", "Notified body"),
+  I("P7", "D", "P", "Declaration of conformity", "Quality manager", "Head of R&D", "Steering group", "8 h"),
+  I("P8", "D", "P", "Production test specification", "Test engineer", "Engineer", "Quality manager", "40 h"),
+  I("P8", "D", "P", "Work instructions", "Engineer", "Quality manager", "", "32 h", "1 Assembly | 2 Test | 3 Packing"),
+  I("P8", "", "", "Supplier approval", "", "", "", "", "", "Purchasing"),
+];
+  return { settings, boxes, items };
+})();

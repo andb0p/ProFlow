@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Nothing is loaded from other sites and nothing is sent anywhere: the page may only use its own files. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'sha256-TFH5GW7vKAslv15itW9WBTHnwoK+jBZBLGO8tK7QVN4=' 'sha256-8SOaqdXGqo6jelXNdviTcXaZeqd5SQFifuAnoCBYo/k=' 'sha256-aBmAqbf0MjBMdP/Aa2rbNM97GzxHFe4dudSpRfmsSVc=' 'sha256-W0DoGLHWz78RAQNuJioG3Lk7rQi7GACyJ1TR0ysL/Bw='; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'sha256-TFH5GW7vKAslv15itW9WBTHnwoK+jBZBLGO8tK7QVN4=' 'sha256-+AcODs5Xjpd77yTXnHel47J5sce2BOzO533Hl2UaTyw=' 'sha256-aBmAqbf0MjBMdP/Aa2rbNM97GzxHFe4dudSpRfmsSVc=' 'sha256-W0DoGLHWz78RAQNuJioG3Lk7rQi7GACyJ1TR0ysL/Bw='; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ProFlow - process flowcharts in the browser (one file)</title>
 <style>
   :root { --ink:#0F172A; --muted:#64748B; --line:#CBD5E1; --bg:#F8FAFC; --accent:#A16207; --sel:#2563EB; }
@@ -974,6 +974,7 @@
     const farCount = new Map();
     for (const e of far) farCount.set(e.s, (farCount.get(e.s) || 0) + 1);
     const lastLane = { "-1": null, "1": null };
+    const underRow = new Map();   // rework lines that run in under a row, per row
     far.sort((a, b) => b.t.y - a.t.y);
     for (const e of far) {
       const g = e.s, t = e.t;
@@ -988,6 +989,16 @@
       if (prev !== null) lane = side < 0 ? Math.min(lane, prev - 14) : Math.max(lane, prev + 14);
       lastLane[side] = lane;
       const y0 = g.y + 6 + 7 * nth;   // each far rework leaves the gate at its own height
+      // boxes beside the target, between it and the lane: come in from below instead of through them
+      const inRow = M.boxes.filter((b) => b !== t && T(b) < B(t) && B(b) > T(t) && (side < 0 ? b.x < t.x : b.x > t.x));
+      if (inRow.length) {
+        const k = underRow.get(t.row) || 0;
+        underRow.set(t.row, k + 1);
+        const yb = Math.max(B(t), ...inRow.map(B)) + 9 + 6 * k, ex = side < 0 ? L(t) + 24 + 10 * k : R(t) - 24 - 10 * k;
+        lines.push({ pts: [[g.x + side * g.w / 2, y0], [lane, y0], [lane, yb], [ex, yb], [ex, B(t)]], color: C.rework, dash: true, width: 1.2 });
+        farLanes.push({ x: lane, y1: yb, y2: y0, side, g, label: e.label, gx: g.x + side * g.w / 2 });
+        continue;
+      }
       const ty = entryY(t, side);
       lines.push({ pts: [[g.x + side * g.w / 2, y0], [lane, y0], [lane, ty], [side < 0 ? L(t) : R(t), ty]], color: C.rework, dash: true, width: 1.2 });
       farLanes.push({ x: lane, y1: ty, y2: y0, side, g, label: e.label, gx: g.x + side * g.w / 2 });
@@ -1292,7 +1303,7 @@
     return Object.assign(r, { problems: problems.concat(r.issues.map((i) => i.text)), model });
   }
 
-  global.ProFlow = { readXlsx, writeXlsx, buildModel, render, fromXlsx, parseLinks, DEFAULTS, version: "0.5.1" };
+  global.ProFlow = { readXlsx, writeXlsx, buildModel, render, fromXlsx, parseLinks, DEFAULTS, version: "0.5.2" };
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>/*

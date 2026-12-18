@@ -1,6 +1,6 @@
 # Convert a process into ProFlow with an AI assistant
 
-**For ProFlow 0.5.1.** This file is updated together with ProFlow, so the prompt always matches the current file format.
+**For ProFlow 0.5.2.** This file is updated together with ProFlow, so the prompt always matches the current file format.
 
 Use it to turn an existing process (a screenshot, a PDF, a slide or a written description) into a ProFlow file with Copilot or another AI assistant.
 

@@ -762,6 +762,7 @@
     const farCount = new Map();
     for (const e of far) farCount.set(e.s, (farCount.get(e.s) || 0) + 1);
     const lastLane = { "-1": null, "1": null };
+    const underRow = new Map();   // rework lines that run in under a row, per row
     far.sort((a, b) => b.t.y - a.t.y);
     for (const e of far) {
       const g = e.s, t = e.t;
@@ -776,6 +777,16 @@
       if (prev !== null) lane = side < 0 ? Math.min(lane, prev - 14) : Math.max(lane, prev + 14);
       lastLane[side] = lane;
       const y0 = g.y + 6 + 7 * nth;   // each far rework leaves the gate at its own height
+      // boxes beside the target, between it and the lane: come in from below instead of through them
+      const inRow = M.boxes.filter((b) => b !== t && T(b) < B(t) && B(b) > T(t) && (side < 0 ? b.x < t.x : b.x > t.x));
+      if (inRow.length) {
+        const k = underRow.get(t.row) || 0;
+        underRow.set(t.row, k + 1);
+        const yb = Math.max(B(t), ...inRow.map(B)) + 9 + 6 * k, ex = side < 0 ? L(t) + 24 + 10 * k : R(t) - 24 - 10 * k;
+        lines.push({ pts: [[g.x + side * g.w / 2, y0], [lane, y0], [lane, yb], [ex, yb], [ex, B(t)]], color: C.rework, dash: true, width: 1.2 });
+        farLanes.push({ x: lane, y1: yb, y2: y0, side, g, label: e.label, gx: g.x + side * g.w / 2 });
+        continue;
+      }
       const ty = entryY(t, side);
       lines.push({ pts: [[g.x + side * g.w / 2, y0], [lane, y0], [lane, ty], [side < 0 ? L(t) : R(t), ty]], color: C.rework, dash: true, width: 1.2 });
       farLanes.push({ x: lane, y1: ty, y2: y0, side, g, label: e.label, gx: g.x + side * g.w / 2 });
@@ -1080,5 +1091,5 @@
     return Object.assign(r, { problems: problems.concat(r.issues.map((i) => i.text)), model });
   }
 
-  global.ProFlow = { readXlsx, writeXlsx, buildModel, render, fromXlsx, parseLinks, DEFAULTS, version: "0.5.1" };
+  global.ProFlow = { readXlsx, writeXlsx, buildModel, render, fromXlsx, parseLinks, DEFAULTS, version: "0.5.2" };
 })(typeof window !== "undefined" ? window : globalThis);
